@@ -1,11 +1,14 @@
 "use server";
 
+import {
+  getJewelleryPageData,
+  listLowStockJewellery,
+} from "@/features/jewellery/actions";
+import type { JewelleryItemRow } from "@/features/jewellery/types";
 import { listOrders } from "@/features/orders/actions";
 import { getBoutiqueSettings } from "@/features/settings/actions";
-import { listLowStockProducts } from "@/features/stock/actions";
 import type { OrderListItem } from "@/features/orders/types";
 import type { BoutiqueSettings } from "@/features/settings/types";
-import type { ProductRow } from "@/features/stock/types";
 
 export type OrdersOverviewPoint = {
   label: string;
@@ -33,7 +36,8 @@ export type DashboardData = {
   pendingBalances: OrderListItem[];
   recentOrders: OrderListItem[];
   ordersOverview: OrdersOverviewPoint[];
-  lowStockProducts: ProductRow[];
+  lowStockJewellery: JewelleryItemRow[];
+  jewelleryProfitThisMonth: number;
   settings: BoutiqueSettings;
 };
 
@@ -88,11 +92,13 @@ function buildOrdersOverview(
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
-  const [orders, settings, lowStockProducts] = await Promise.all([
-    listOrders(),
-    getBoutiqueSettings(),
-    listLowStockProducts(),
-  ]);
+  const [orders, settings, lowStockJewellery, jewelleryData] =
+    await Promise.all([
+      listOrders(),
+      getBoutiqueSettings(),
+      listLowStockJewellery(),
+      getJewelleryPageData(),
+    ]);
 
   const todayIso = getTodayIST();
   const weekEndIso = addDaysISO(todayIso, 6);
@@ -147,7 +153,8 @@ export async function getDashboardData(): Promise<DashboardData> {
     pendingBalances,
     recentOrders,
     ordersOverview: buildOrdersOverview(orders, todayIso),
-    lowStockProducts,
+    lowStockJewellery,
+    jewelleryProfitThisMonth: jewelleryData.summary.profitThisMonth,
     settings,
   };
 }

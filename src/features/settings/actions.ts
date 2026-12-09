@@ -18,7 +18,7 @@ export async function getBoutiqueSettings(): Promise<BoutiqueSettings> {
   const { data } = await supabase
     .from("settings")
     .select(
-      "boutique_name, logo_url, upi_id, phone, address, receipt_footer, max_orders_per_day, festival_dates, msg_ready_template, msg_balance_template, msg_reminder_template"
+      "boutique_name, logo_url, upi_id, phone, address, receipt_footer, starting_order_no, max_orders_per_day, festival_dates, msg_ready_template, msg_balance_template, msg_reminder_template"
     )
     .eq("id", 1)
     .maybeSingle();
@@ -34,6 +34,7 @@ export async function getBoutiqueSettings(): Promise<BoutiqueSettings> {
     phone: data?.phone ?? null,
     address: data?.address ?? null,
     receipt_footer: data?.receipt_footer ?? null,
+    starting_order_no: Number(data?.starting_order_no ?? 1001),
     max_orders_per_day: Number(data?.max_orders_per_day ?? 5),
     festival_dates: rawFestivals.sort((a, b) => a.date.localeCompare(b.date)),
     msg_ready_template: data?.msg_ready_template ?? DEFAULT_READY_TEMPLATE,
@@ -66,6 +67,7 @@ export async function updateBoutiqueSettings(
         phone: parsed.data.phone || null,
         address: parsed.data.address || null,
         receipt_footer: parsed.data.receiptFooter || null,
+        starting_order_no: parsed.data.startingOrderNo,
         max_orders_per_day: parsed.data.maxOrdersPerDay,
         festival_dates: parsed.data.festivalDates,
         msg_ready_template: parsed.data.msgReadyTemplate,

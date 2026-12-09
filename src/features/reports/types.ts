@@ -59,26 +59,37 @@ export type ExportOrderRow = {
   paid_date: string;
 };
 
-export type ReportStockSaleRow = {
-  id: string;
-  product_name: string;
-  quantity: number;
-  total_amount: number;
-  mode: "cash" | "upi" | "bank";
-  tx_date: string;
-  customer_name: string | null;
+import type {
+  JewelleryItemRow,
+  JewelleryPurchaseRow,
+  JewellerySaleRow,
+} from "@/features/jewellery/types";
+
+export type JewelleryBreakdownRow = {
+  label: string;
+  units: number;
+  sales: number;
+  profit: number;
 };
 
 export type ReportsData = {
   month: string; // YYYY-MM
   orderIncomeTotal: number;
-  stockSalesTotal: number;
   incomeTotal: number;
   incomeByMode: { cash: number; upi: number; bank: number };
   expensesTotal: number;
+  jewellerySalesTotal: number;
+  jewelleryCostTotal: number;
+  jewelleryProfitTotal: number;
+  jewelleryUnitsSold: number;
+  jewelleryBoughtThisMonth: number;
+  jewelleryBestSellers: JewelleryBreakdownRow[];
+  jewelleryByChannel: JewelleryBreakdownRow[];
+  jewelleryItems: JewelleryItemRow[];
+  jewelleryPurchases: JewelleryPurchaseRow[];
+  jewellerySales: JewellerySaleRow[];
   netProfit: number;
   monthlyPayments: ReportPaymentRow[];
-  monthlyStockSales: ReportStockSaleRow[];
   monthlyExpenses: ExpenseRow[];
   popularGarmentsAll: GarmentPopularityRow[];
   popularGarmentsMonth: GarmentPopularityRow[];

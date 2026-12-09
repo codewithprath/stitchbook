@@ -271,6 +271,87 @@ async function syncOrderPaidDate(
   await supabase.from("orders").update({ paid_date: paidDate }).eq("id", orderId);
 }
 
+export async function getNextOrderNumber(): Promise<number> {
+  const supabase = await createClient();
+  const [{ data: maxRows }, { data: settingsRow }] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("order_no")
+      .order("order_no", { ascending: false })
+      .limit(1),
+    supabase
+      .from("settings")
+      .select("starting_order_no")
+      .eq("id", 1)
+      .maybeSingle(),
+  ]);
+
+  if (maxRows && maxRows.length > 0) {
+    return Number(maxRows[0].order_no) + 1;
+  }
+  return Number(settingsRow?.starting_order_no ?? 1001);
+}
+
+export async function checkOrderNumberAvailability(
+  orderNo: number,
+  excludeOrderId?: string
+): Promise<{ available: boolean; nextFree?: number; error?: string }> {
+  if (!Number.isInteger(orderNo) || orderNo < 1) {
+    return { available: false, error: "Order number must be a positive whole number." };
+  }
+
+  const supabase = await createClient();
+  let query = supabase
+    .from("orders")
+    .select("id")
+    .eq("order_no", orderNo)
+    .limit(1);
+
+  if (excludeOrderId) {
+    query = query.neq("id", excludeOrderId);
+  }
+
+  const { data } = await query;
+  if (data && data.length > 0) {
+    const nextFree = await getNextOrderNumber();
+    return {
+      available: false,
+      nextFree,
+      error: `#${orderNo} already exists, next free is #${nextFree}`,
+    };
+  }
+
+  return { available: true };
+}
+
+export async function updateOrderNumber(
+  orderId: string,
+  orderNo: number
+): Promise<OrderActionResult> {
+  const availability = await checkOrderNumberAvailability(orderNo, orderId);
+  if (!availability.available) {
+    return { ok: false, error: availability.error };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("orders")
+    .update({ order_no: orderNo })
+    .eq("id", orderId);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/orders");
+  revalidatePath(`/orders/${orderId}`);
+  revalidatePath(`/orders/${orderId}/receipt`);
+  revalidatePath("/");
+  revalidatePath("/reports");
+  revalidatePath("/calendar");
+  return { ok: true, id: orderId };
+}
+
 export async function createOrder(
   input: OrderInput
 ): Promise<OrderActionResult> {
@@ -282,10 +363,20 @@ export async function createOrder(
     };
   }
 
+  const targetOrderNo = parsed.data.orderNo ?? (await getNextOrderNumber());
+  const availability = await checkOrderNumberAvailability(targetOrderNo);
+  if (!availability.available) {
+    return {
+      ok: false,
+      error: availability.error,
+    };
+  }
+
   const supabase = await createClient();
   const { data: orderRow, error: orderError } = await supabase
     .from("orders")
     .insert({
+      order_no: targetOrderNo,
       customer_id: parsed.data.customerId,
       order_date: parsed.data.orderDate,
       delivery_date: parsed.data.deliveryDate || null,
@@ -353,10 +444,23 @@ export async function updateOrder(
     };
   }
 
+  if (parsed.data.orderNo !== undefined) {
+    const availability = await checkOrderNumberAvailability(
+      parsed.data.orderNo,
+      id
+    );
+    if (!availability.available) {
+      return { ok: false, error: availability.error };
+    }
+  }
+
   const supabase = await createClient();
   const { error: orderError } = await supabase
     .from("orders")
     .update({
+      ...(parsed.data.orderNo !== undefined
+        ? { order_no: parsed.data.orderNo }
+        : {}),
       customer_id: parsed.data.customerId,
       order_date: parsed.data.orderDate,
       delivery_date: parsed.data.deliveryDate || null,

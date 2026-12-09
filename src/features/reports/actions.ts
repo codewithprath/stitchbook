@@ -4,14 +4,16 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getTodayIST } from "@/features/calendar/utils";
+import { getJewelleryPageData } from "@/features/jewellery/actions";
+import { fromPaise, toPaise } from "@/features/jewellery/utils";
 import { getGarmentLabel } from "@/features/measurements/utils";
 import type {
   ExpenseRow,
   ExportCustomerRow,
   ExportOrderRow,
   GarmentPopularityRow,
+  JewelleryBreakdownRow,
   ReportPaymentRow,
-  ReportStockSaleRow,
   ReportsData,
   TopCustomerRow,
 } from "@/features/reports/types";
@@ -100,11 +102,11 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
 
   const [
     { data: rawPayments },
-    { data: rawStockSales },
     { data: rawExpenses },
     { data: rawCustomers },
     { data: rawOrders },
     { data: rawGarmentTypes },
+    jewelleryData,
   ] = await Promise.all([
     supabase
       .from("payments")
@@ -112,13 +114,6 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
         "id, amount, mode, paid_on, note, orders(order_no, customers(name))"
       )
       .order("paid_on", { ascending: false }),
-    supabase
-      .from("stock_transactions")
-      .select(
-        "id, quantity, total_amount, mode, tx_date, products(name), customers(name)"
-      )
-      .eq("type", "sale")
-      .order("tx_date", { ascending: false }),
     supabase
       .from("expenses")
       .select("id, title, category, amount, expense_date, note")
@@ -136,6 +131,7 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
     supabase
       .from("garment_types")
       .select("key, label"),
+    getJewelleryPageData(month),
   ]);
 
   const garmentTypesList = (rawGarmentTypes ?? []) as Array<{
@@ -175,35 +171,85 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
     });
   }
 
-  const monthlyStockSales: ReportStockSaleRow[] = [];
-  let stockSalesTotal = 0;
+  // Jewellery aggregations for the selected month
+  let jewellerySalesPaise = 0;
+  let jewelleryCostPaise = 0;
+  let jewelleryProfitPaise = 0;
+  let jewelleryUnitsSold = 0;
 
-  for (const s of rawStockSales ?? []) {
-    const txDate = s.tx_date as string;
-    if (!txDate.startsWith(month)) continue;
+  const bestSellerMap = new Map<
+    string,
+    { units: number; salesPaise: number; profitPaise: number }
+  >();
+  const channelMap = new Map<
+    string,
+    { units: number; salesPaise: number; profitPaise: number }
+  >();
 
-    const totalAmount = Number(s.total_amount || 0);
-    const mode = s.mode as "cash" | "upi" | "bank";
-    stockSalesTotal += totalAmount;
-    incomeByMode[mode] += totalAmount;
+  for (const s of jewelleryData.sales) {
+    const salePaise = toPaise(s.selling_price) * s.quantity;
+    const costPaise = toPaise(s.cost_price) * s.quantity;
+    const profitPaise = toPaise(s.profit);
 
-    const prodRaw = s.products as { name?: string } | { name?: string }[] | null;
-    const prod = Array.isArray(prodRaw) ? prodRaw[0] : prodRaw;
-    const custRaw = s.customers as { name?: string } | { name?: string }[] | null;
-    const cust = Array.isArray(custRaw) ? custRaw[0] : custRaw;
+    jewellerySalesPaise += salePaise;
+    jewelleryCostPaise += costPaise;
+    jewelleryProfitPaise += profitPaise;
+    jewelleryUnitsSold += s.quantity;
 
-    monthlyStockSales.push({
-      id: s.id as string,
-      product_name: prod?.name ?? "Product",
-      quantity: Number(s.quantity || 0),
-      total_amount: totalAmount,
-      mode,
-      tx_date: txDate,
-      customer_name: cust?.name ?? null,
-    });
+    const itemEntry = bestSellerMap.get(s.item_name) ?? {
+      units: 0,
+      salesPaise: 0,
+      profitPaise: 0,
+    };
+    itemEntry.units += s.quantity;
+    itemEntry.salesPaise += salePaise;
+    itemEntry.profitPaise += profitPaise;
+    bestSellerMap.set(s.item_name, itemEntry);
+
+    const chEntry = channelMap.get(s.channel) ?? {
+      units: 0,
+      salesPaise: 0,
+      profitPaise: 0,
+    };
+    chEntry.units += s.quantity;
+    chEntry.salesPaise += salePaise;
+    chEntry.profitPaise += profitPaise;
+    channelMap.set(s.channel, chEntry);
   }
 
-  const incomeTotal = orderIncomeTotal + stockSalesTotal;
+  let jewelleryBoughtPaise = 0;
+  for (const p of jewelleryData.purchases) {
+    jewelleryBoughtPaise += toPaise(p.total_cost);
+  }
+
+  const jewellerySalesTotal = fromPaise(jewellerySalesPaise);
+  const jewelleryCostTotal = fromPaise(jewelleryCostPaise);
+  const jewelleryProfitTotal = fromPaise(jewelleryProfitPaise);
+  const jewelleryBoughtThisMonth = fromPaise(jewelleryBoughtPaise);
+
+  const jewelleryBestSellers: JewelleryBreakdownRow[] = Array.from(
+    bestSellerMap.entries()
+  )
+    .map(([label, v]) => ({
+      label,
+      units: v.units,
+      sales: fromPaise(v.salesPaise),
+      profit: fromPaise(v.profitPaise),
+    }))
+    .sort((a, b) => b.units - a.units || b.profit - a.profit);
+
+  const jewelleryByChannel: JewelleryBreakdownRow[] = Array.from(
+    channelMap.entries()
+  )
+    .map(([label, v]) => ({
+      label,
+      units: v.units,
+      sales: fromPaise(v.salesPaise),
+      profit: fromPaise(v.profitPaise),
+    }))
+    .sort((a, b) => b.profit - a.profit);
+
+  const incomeTotal = orderIncomeTotal + jewellerySalesTotal;
 
   const monthlyExpenses: ExpenseRow[] = [];
   let expensesTotal = 0;
@@ -326,16 +372,28 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
     created_at: (c.created_at as string).slice(0, 10),
   }));
 
+  const netProfit = fromPaise(
+    toPaise(orderIncomeTotal) + toPaise(jewelleryProfitTotal) - toPaise(expensesTotal)
+  );
+
   return {
     month,
     orderIncomeTotal,
-    stockSalesTotal,
     incomeTotal,
     incomeByMode,
     expensesTotal,
-    netProfit: incomeTotal - expensesTotal,
+    jewellerySalesTotal,
+    jewelleryCostTotal,
+    jewelleryProfitTotal,
+    jewelleryUnitsSold,
+    jewelleryBoughtThisMonth,
+    jewelleryBestSellers,
+    jewelleryByChannel,
+    jewelleryItems: jewelleryData.items,
+    jewelleryPurchases: jewelleryData.purchases,
+    jewellerySales: jewelleryData.sales,
+    netProfit,
     monthlyPayments,
-    monthlyStockSales,
     monthlyExpenses,
     popularGarmentsAll: aggregateGarments(allItems, garmentTypesList),
     popularGarmentsMonth: aggregateGarments(monthItems, garmentTypesList),

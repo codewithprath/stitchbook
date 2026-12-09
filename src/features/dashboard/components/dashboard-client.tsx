@@ -21,9 +21,9 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Gem,
   IndianRupee,
   MessageCircle,
-  Package,
   Phone,
   Plus,
 } from "lucide-react";
@@ -770,59 +770,86 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </div>
 
-      {/* Low Stock Alert (shared Phone & Desktop) */}
-      <Card
-        className={
-          data.lowStockProducts.length > 0
-            ? "border-[#F59E0B]/40 bg-[#F59E0B]/8"
-            : undefined
-        }
-      >
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Package className="h-5 w-5 text-[#B45309] dark:text-[#FCD34D]" />
-              Low Stock ({data.lowStockProducts.length})
-            </CardTitle>
-            <Link
-              href="/stock"
-              className="text-xs font-semibold text-[#7A1F48] dark:text-[#F3B7CE] hover:underline"
-            >
-              Open Stock
-            </Link>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {data.lowStockProducts.length === 0 ? (
-            <p className="py-2 text-sm text-muted-foreground">
-              All fabric and stock items are above low-stock levels.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {data.lowStockProducts.map((p) => (
-                <Link
-                  key={p.id}
-                  href="/stock"
-                  className="flex items-center justify-between rounded-2xl border border-[#F59E0B]/30 bg-card px-3.5 py-2.5 hover:bg-accent/40"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{p.name}</p>
-                    <p className="text-xs capitalize text-muted-foreground">
-                      {p.category}
-                    </p>
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className="ml-2 shrink-0 rounded-full border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#B45309] dark:text-[#FCD34D]"
-                  >
-                    {p.quantity_in_stock} {p.unit}
-                  </Badge>
-                </Link>
-              ))}
+      {/* Jewellery Profit & Low Stock (shared Phone & Desktop) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="rounded-[24px] border-[#D4AF37]/40 bg-[#FFFDF9] dark:bg-[#24111B]">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Gem className="h-5 w-5 text-[#7A1F48] dark:text-[#D4AF37]" />
+                Jewellery Profit (This Month)
+              </CardTitle>
+              <Link
+                href="/jewellery"
+                className="text-xs font-semibold text-[#7A1F48] dark:text-[#F3B7CE] hover:underline"
+              >
+                Open
+              </Link>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold text-[#7A1F48] dark:text-[#D4AF37]">
+              {formatINR(data.jewelleryProfitThisMonth)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              From online &amp; shop jewellery sales
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card
+          className={`lg:col-span-2 ${
+            data.lowStockJewellery.length > 0
+              ? "border-[#F59E0B]/40 bg-[#F59E0B]/8"
+              : ""
+          }`}
+        >
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Gem className="h-5 w-5 text-[#B45309] dark:text-[#FCD34D]" />
+                Jewellery Low Stock ({data.lowStockJewellery.length})
+              </CardTitle>
+              <Link
+                href="/jewellery"
+                className="text-xs font-semibold text-[#7A1F48] dark:text-[#F3B7CE] hover:underline"
+              >
+                Open Jewellery
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {data.lowStockJewellery.length === 0 ? (
+              <p className="py-2 text-sm text-muted-foreground">
+                All jewellery items are above low-stock levels.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {data.lowStockJewellery.map((p) => (
+                  <Link
+                    key={p.id}
+                    href="/jewellery"
+                    className="flex items-center justify-between rounded-2xl border border-[#F59E0B]/30 bg-card px-3.5 py-2.5 hover:bg-accent/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{p.name}</p>
+                      <p className="text-xs capitalize text-muted-foreground">
+                        {p.category}
+                      </p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className="ml-2 shrink-0 rounded-full border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#B45309] dark:text-[#FCD34D]"
+                    >
+                      {p.quantity_in_stock} pcs
+                    </Badge>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

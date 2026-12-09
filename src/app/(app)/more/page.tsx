@@ -4,9 +4,9 @@ import {
   CalendarDays,
   Camera,
   ChevronRight,
+  Gem,
   Images,
   LogOut,
-  Package,
   Receipt,
   Ruler,
   Store,
@@ -58,17 +58,17 @@ export default function MorePage() {
         </Card>
       </Link>
 
-      <Link href="/stock" className="block">
+      <Link href="/jewellery" className="block">
         <Card className="transition-colors hover:bg-muted/50">
           <CardHeader className="flex flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
-                <Package className="h-5 w-5" />
+                <Gem className="h-5 w-5" />
               </div>
               <div>
-                <CardTitle className="text-base">Fabric &amp; Stock</CardTitle>
+                <CardTitle className="text-base">Jewellery</CardTitle>
                 <CardDescription>
-                  Inventory, sales, restocks, and low-stock alerts
+                  Wholesale purchases, online &amp; shop sales, and profit
                 </CardDescription>
               </div>
             </div>

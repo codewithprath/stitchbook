@@ -27,6 +27,12 @@ export const orderItemInputSchema = z.object({
 });
 
 export const orderInputSchema = z.object({
+  orderNo: z
+    .number()
+    .int("Order number must be a whole number")
+    .min(1, "Order number must be a positive whole number")
+    .max(99999999)
+    .optional(),
   customerId: z.string().uuid("Select a customer"),
   orderDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid order date"),
   deliveryDate: z

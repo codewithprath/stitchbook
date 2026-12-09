@@ -23,6 +23,7 @@ export const boutiqueSettingsSchema = z.object({
   phone: z.string().trim().max(20).optional(),
   address: z.string().trim().max(500).optional(),
   receiptFooter: z.string().trim().max(500).optional(),
+  startingOrderNo: z.number().int().min(1, "Must be at least 1").max(9999999),
   maxOrdersPerDay: z.number().int().min(1, "Must be at least 1").max(200),
   festivalDates: z.array(festivalDateSchema),
   msgReadyTemplate: z.string().trim().min(1, "Ready template is required").max(500),

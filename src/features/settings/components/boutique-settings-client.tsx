@@ -109,6 +109,9 @@ export function BoutiqueSettingsClient({
   const [receiptFooter, setReceiptFooter] = useState(
     initialSettings.receipt_footer ?? ""
   );
+  const [startingOrderNo, setStartingOrderNo] = useState(
+    String(initialSettings.starting_order_no || 1001)
+  );
 
   // Schedule & capacity
   const [maxOrdersPerDay, setMaxOrdersPerDay] = useState(
@@ -534,6 +537,7 @@ export function BoutiqueSettingsClient({
         phone,
         address,
         receiptFooter,
+        startingOrderNo: Number(startingOrderNo || 1001),
         maxOrdersPerDay: Number(maxOrdersPerDay || 5),
         festivalDates,
         msgReadyTemplate,
@@ -611,15 +615,31 @@ export function BoutiqueSettingsClient({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="set-name">Boutique Name *</Label>
-                <Input
-                  id="set-name"
-                  value={boutiqueName}
-                  onChange={(e) => setBoutiqueName(e.target.value)}
-                  required
-                  className="min-h-[44px] rounded-xl text-base"
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-name">Boutique Name *</Label>
+                  <Input
+                    id="set-name"
+                    value={boutiqueName}
+                    onChange={(e) => setBoutiqueName(e.target.value)}
+                    required
+                    className="min-h-[44px] rounded-xl text-base"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-start-order-no">
+                    Starting order number
+                  </Label>
+                  <Input
+                    id="set-start-order-no"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    value={startingOrderNo}
+                    onChange={(e) => setStartingOrderNo(e.target.value)}
+                    className="min-h-[44px] rounded-xl text-base font-semibold"
+                  />
+                </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">

@@ -2,7 +2,10 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { listCustomers } from "@/features/customers/actions";
 import { listGarmentTypes } from "@/features/measurements/actions";
-import { getDeliveryLoadMap } from "@/features/orders/actions";
+import {
+  getDeliveryLoadMap,
+  getNextOrderNumber,
+} from "@/features/orders/actions";
 import { getBoutiqueSettings } from "@/features/settings/actions";
 import { OrderFormClient } from "@/features/orders/components/order-form-client";
 
@@ -14,18 +17,20 @@ async function NewOrderLoader({
   deliveryDate?: string;
 }) {
   await connection();
-  const [customers, deliveryLoadMap, settings, garmentTypes] =
+  const [customers, deliveryLoadMap, settings, garmentTypes, nextOrderNo] =
     await Promise.all([
       listCustomers(),
       getDeliveryLoadMap(),
       getBoutiqueSettings(),
       listGarmentTypes({ includeInactive: true }),
+      getNextOrderNumber(),
     ]);
 
   return (
     <OrderFormClient
       customers={customers}
       garmentTypes={garmentTypes}
+      nextOrderNo={nextOrderNo}
       initialCustomerId={customerId}
       initialDeliveryDate={deliveryDate}
       deliveryLoadMap={deliveryLoadMap}

@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Banknote,
   Calendar,
+  Check,
   CheckCircle2,
   Landmark,
   MessageCircle,
@@ -18,10 +19,12 @@ import {
   Ruler,
   Smartphone,
   Trash2,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -39,6 +42,7 @@ import {
 import {
   deleteOrder,
   deletePayment,
+  updateOrderNumber,
   updateOrderStatus,
 } from "@/features/orders/actions";
 import { OrderItemPhotos } from "@/features/designs/components/order-item-photos";
@@ -62,8 +66,29 @@ export function OrderDetailClient({
   const router = useRouter();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [editingOrderNo, setEditingOrderNo] = useState(false);
+  const [orderNoDraft, setOrderNoDraft] = useState(String(order.order_no));
+  const [orderNoError, setOrderNoError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function handleSaveOrderNo() {
+    setOrderNoError(null);
+    const num = Number(orderNoDraft);
+    if (!Number.isInteger(num) || num < 1) {
+      setOrderNoError("Order number must be a positive whole number.");
+      return;
+    }
+    startTransition(async () => {
+      const res = await updateOrderNumber(order.id, num);
+      if (!res.ok) {
+        setOrderNoError(res.error ?? "Could not update order number.");
+        return;
+      }
+      setEditingOrderNo(false);
+      router.refresh();
+    });
+  }
 
   const nextStatus = getNextStatus(order.status);
   const nextMeta = nextStatus ? getStatusMeta(nextStatus) : null;
@@ -112,9 +137,72 @@ export function OrderDetailClient({
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-3xl font-semibold tracking-tight text-[#7A1F48] dark:text-[#FFF6EE]">
-              #{order.order_no}
-            </h1>
+            {editingOrderNo ? (
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={orderNoDraft}
+                    onChange={(e) => {
+                      setOrderNoDraft(e.target.value.replace(/\D/g, ""));
+                      setOrderNoError(null);
+                    }}
+                    className="h-10 w-32 rounded-xl text-base font-bold"
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    disabled={isPending}
+                    onClick={handleSaveOrderNo}
+                    aria-label="Save order number"
+                    className="h-10 w-10 rounded-full bg-[#7A1F48] text-white"
+                  >
+                    <Check className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditingOrderNo(false);
+                      setOrderNoDraft(String(order.order_no));
+                      setOrderNoError(null);
+                    }}
+                    aria-label="Cancel edit order number"
+                    className="h-10 w-10 rounded-full"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                {orderNoError && (
+                  <p className="text-xs font-medium text-[#EF4444]">
+                    {orderNoError}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <>
+                <h1 className="text-3xl font-semibold tracking-tight text-[#7A1F48] dark:text-[#FFF6EE]">
+                  #{order.order_no}
+                </h1>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => {
+                    setOrderNoDraft(String(order.order_no));
+                    setOrderNoError(null);
+                    setEditingOrderNo(true);
+                  }}
+                  aria-label="Edit order number"
+                  className="h-9 w-9 rounded-full text-muted-foreground hover:text-foreground"
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              </>
+            )}
             {order.is_urgent && (
               <Badge className="rounded-full bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30 gap-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />

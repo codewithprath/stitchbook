@@ -8,6 +8,7 @@ import {
   Bell,
   CalendarDays,
   ClipboardList,
+  Gem,
   Home,
   LogOut,
   Menu,
@@ -26,6 +27,7 @@ const DESKTOP_NAV_ITEMS = [
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/orders", label: "Orders", icon: ClipboardList },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/jewellery", label: "Jewellery", icon: Gem },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/more/settings", label: "Settings", icon: Settings },
 ] as const;

@@ -27,6 +27,7 @@ import { getNearestLighterDates } from "@/features/calendar/utils";
 import { getGarmentLabel } from "@/features/measurements/utils";
 import type { GarmentTypeRecord } from "@/features/measurements/types";
 import {
+  checkOrderNumberAvailability,
   createOrder,
   getCustomerMeasurementOptions,
   updateOrder,
@@ -50,6 +51,7 @@ type DraftItem = {
 type OrderFormClientProps = {
   customers: CustomerRow[];
   garmentTypes: GarmentTypeRecord[];
+  nextOrderNo?: number;
   initialCustomerId?: string;
   initialDeliveryDate?: string;
   existingOrder?: OrderDetailData;
@@ -85,6 +87,7 @@ function findLatestSetId(
 export function OrderFormClient({
   customers: initialCustomers,
   garmentTypes,
+  nextOrderNo = 1001,
   initialCustomerId,
   initialDeliveryDate,
   existingOrder,
@@ -112,6 +115,11 @@ export function OrderFormClient({
   const [measurementOptions, setMeasurementOptions] = useState<
     CustomerMeasurementOption[]
   >([]);
+
+  const [orderNo, setOrderNo] = useState(
+    String(existingOrder?.order_no ?? nextOrderNo)
+  );
+  const [orderNoError, setOrderNoError] = useState<string | null>(null);
 
   const [orderDate, setOrderDate] = useState(
     existingOrder?.order_date ?? todayISO()
@@ -348,6 +356,13 @@ export function OrderFormClient({
       return;
     }
 
+    const parsedOrderNo = Number(orderNo);
+    if (!Number.isInteger(parsedOrderNo) || parsedOrderNo < 1) {
+      setOrderNoError("Order number must be a positive whole number.");
+      setError("Enter a valid Order / Receipt No.");
+      return;
+    }
+
     const parsedItems = items.map((item) => ({
       garmentType: item.garmentType,
       description: item.description.trim() || undefined,
@@ -371,6 +386,7 @@ export function OrderFormClient({
 
     startTransition(async () => {
       const payload = {
+        orderNo: parsedOrderNo,
         customerId,
         orderDate,
         deliveryDate: deliveryDate || null,
@@ -420,6 +436,60 @@ export function OrderFormClient({
             : "New Order"}
         </h1>
       </div>
+
+      {/* Order / Receipt No. at top */}
+      <Card className="p-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <Label htmlFor="order-no-input" className="text-sm font-semibold">
+              Order / Receipt No. *
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Matches your paper slip number
+            </p>
+          </div>
+          <div className="flex flex-col items-start sm:items-end gap-1">
+            <div className="relative flex items-center">
+              <span className="pointer-events-none absolute left-3.5 text-sm font-bold text-[#7A1F48] dark:text-[#F3B7CE]">
+                #
+              </span>
+              <Input
+                id="order-no-input"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={orderNo}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, "");
+                  setOrderNo(digits);
+                  setOrderNoError(null);
+                }}
+                onBlur={async () => {
+                  const num = Number(orderNo);
+                  if (!Number.isInteger(num) || num < 1) {
+                    setOrderNoError("Enter a positive whole number.");
+                    return;
+                  }
+                  const res = await checkOrderNumberAvailability(
+                    num,
+                    existingOrder?.id
+                  );
+                  setOrderNoError(res.available ? null : res.error ?? null);
+                }}
+                required
+                className={`min-h-[46px] w-40 pl-8 text-base font-bold rounded-2xl ${
+                  orderNoError ? "border-[#EF4444] bg-[#EF4444]/5" : ""
+                }`}
+              />
+            </div>
+            {orderNoError && (
+              <p role="alert" className="text-xs font-medium text-[#EF4444]">
+                {orderNoError}
+              </p>
+            )}
+          </div>
+        </div>
+      </Card>
 
       {/* Plum & Gold Step Progress Indicator */}
       <Card className="p-4 space-y-3">

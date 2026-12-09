@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
+  checkOrderNumberAvailability,
+  getNextOrderNumber,
+} from "@/features/orders/actions";
+import {
   saveScannedSlipSchema,
   type SaveScannedSlipInput,
 } from "@/features/scan-slip/schemas";
@@ -121,10 +125,24 @@ export async function saveScannedSlipAction(
     }
   }
 
-  // 3. Create order
+  // 3. Create order with paper slip order_no (or next free number)
+  const parsedSlipNo = d.oldOrderNumber
+    ? Number(String(d.oldOrderNumber).replace(/\D/g, ""))
+    : NaN;
+  const targetOrderNo =
+    Number.isInteger(parsedSlipNo) && parsedSlipNo > 0
+      ? parsedSlipNo
+      : await getNextOrderNumber();
+
+  const availability = await checkOrderNumberAvailability(targetOrderNo);
+  if (!availability.available) {
+    return { ok: false, error: availability.error };
+  }
+
   const { data: orderRow, error: orderErr } = await supabase
     .from("orders")
     .insert({
+      order_no: targetOrderNo,
       customer_id: customerId,
       order_date: d.orderDate,
       delivery_date: d.deliveryDate || null,

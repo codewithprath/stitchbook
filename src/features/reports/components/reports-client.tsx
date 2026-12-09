@@ -16,6 +16,7 @@ import {
 import {
   Download,
   FileSpreadsheet,
+  Gem,
   Plus,
   Trash2,
   TrendingUp,
@@ -133,9 +134,11 @@ export function ReportsClient({ data }: { data: ReportsData }) {
         rows: [
           {
             Month: data.month,
-            Order_Payments_INR: data.orderIncomeTotal,
-            Stock_Sales_INR: data.stockSalesTotal,
-            Total_Income_INR: data.incomeTotal,
+            Tailoring_Income_INR: data.orderIncomeTotal,
+            Jewellery_Sales_INR: data.jewellerySalesTotal,
+            Jewellery_Cost_INR: data.jewelleryCostTotal,
+            Jewellery_Profit_INR: data.jewelleryProfitTotal,
+            Jewellery_Stock_Bought_INR: data.jewelleryBoughtThisMonth,
             Cash_INR: data.incomeByMode.cash,
             UPI_INR: data.incomeByMode.upi,
             Bank_INR: data.incomeByMode.bank,
@@ -176,14 +179,42 @@ export function ReportsClient({ data }: { data: ReportsData }) {
         })),
       },
       {
-        name: "Stock Sales",
-        rows: data.monthlyStockSales.map((s) => ({
-          Date: s.tx_date,
-          Product: s.product_name,
+        name: "Jewellery Items",
+        rows: data.jewelleryItems.map((i) => ({
+          Name: i.name,
+          Category: i.category,
+          Code: i.item_code ?? "",
+          Purchase_Price_INR: i.purchase_price,
+          Selling_Price_INR: i.selling_price,
+          Stock_Qty: i.quantity_in_stock,
+          Low_Stock_Level: i.low_stock_level,
+        })),
+      },
+      {
+        name: "Jewellery Purchases",
+        rows: data.jewelleryPurchases.map((p) => ({
+          Date: p.purchase_date,
+          Item: p.item_name,
+          Supplier: p.supplier_name,
+          Quantity: p.quantity,
+          Unit_Cost_INR: p.unit_cost,
+          Total_Cost_INR: p.total_cost,
+          Note: p.note ?? "",
+        })),
+      },
+      {
+        name: "Jewellery Sales",
+        rows: data.jewellerySales.map((s) => ({
+          Date: s.sale_date,
+          Item: s.item_name,
+          Channel: s.channel,
           Quantity: s.quantity,
-          Customer: s.customer_name ?? "",
+          Selling_Price_INR: s.selling_price,
+          Cost_Price_INR: s.cost_price,
+          Profit_INR: s.profit,
+          Status: s.payment_status,
           Mode: s.mode.toUpperCase(),
-          Amount_INR: s.total_amount,
+          Customer: s.customer_name ?? "",
         })),
       },
       {
@@ -259,16 +290,12 @@ export function ReportsClient({ data }: { data: ReportsData }) {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                Income (Orders + Stock)
+                Tailoring Income
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-1">
               <p className="text-2xl font-bold text-[#22C55E]">
-                {formatINR(data.incomeTotal)}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Orders {formatINR(data.orderIncomeTotal)} · Stock{" "}
-                {formatINR(data.stockSalesTotal)}
+                {formatINR(data.orderIncomeTotal)}
               </p>
               <p className="text-xs text-muted-foreground">
                 Cash {formatINR(data.incomeByMode.cash)} · UPI{" "}
@@ -311,8 +338,149 @@ export function ReportsClient({ data }: { data: ReportsData }) {
                 {formatINR(data.netProfit)}
               </p>
               <p className="text-xs text-muted-foreground">
-                Income minus investments
+                Tailoring income + jewellery profit − investments
               </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Monthly Summary Breakdown + Jewellery Section */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card className="rounded-[24px]">
+            <CardHeader className="pb-2">
+              <CardTitle className="font-serif text-base">
+                Monthly Summary ({data.month})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Tailoring income</span>
+                <span className="font-semibold">
+                  {formatINR(data.orderIncomeTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Jewellery sales</span>
+                <span className="font-semibold">
+                  {formatINR(data.jewellerySalesTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">
+                  Jewellery cost (COGS)
+                </span>
+                <span className="font-semibold">
+                  {formatINR(data.jewelleryCostTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Jewellery profit</span>
+                <span className="font-semibold text-[#7A1F48] dark:text-[#D4AF37]">
+                  {formatINR(data.jewelleryProfitTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Investments</span>
+                <span className="font-semibold">
+                  {formatINR(data.expensesTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-border pt-2 font-bold">
+                <span>Net profit</span>
+                <span
+                  className={
+                    data.netProfit >= 0
+                      ? "text-[#7A1F48] dark:text-[#D4AF37]"
+                      : "text-[#EF4444]"
+                  }
+                >
+                  {formatINR(data.netProfit)}
+                </span>
+              </div>
+              <p className="rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                Info: Jewellery stock bought this month:{" "}
+                <strong className="text-foreground">
+                  {formatINR(data.jewelleryBoughtThisMonth)}
+                </strong>{" "}
+                (not counted in net profit)
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-[24px]">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 font-serif text-base">
+                <Gem className="h-4 w-4 text-[#7A1F48] dark:text-[#D4AF37]" />
+                Jewellery ({data.month})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-center">
+                <div className="rounded-2xl bg-muted/40 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Sales</p>
+                  <p className="text-sm font-bold">
+                    {formatINR(data.jewellerySalesTotal)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-muted/40 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">COGS</p>
+                  <p className="text-sm font-bold">
+                    {formatINR(data.jewelleryCostTotal)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-muted/40 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Profit</p>
+                  <p className="text-sm font-bold text-[#7A1F48] dark:text-[#D4AF37]">
+                    {formatINR(data.jewelleryProfitTotal)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-muted/40 p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Units</p>
+                  <p className="text-sm font-bold">{data.jewelleryUnitsSold}</p>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-muted-foreground">
+                    Best-Selling Items
+                  </p>
+                  {data.jewelleryBestSellers.length === 0 ? (
+                    <p className="text-muted-foreground">No sales this month</p>
+                  ) : (
+                    data.jewelleryBestSellers.slice(0, 4).map((b) => (
+                      <div key={b.label} className="flex justify-between gap-2">
+                        <span className="truncate font-medium">
+                          {b.label} ({b.units})
+                        </span>
+                        <span className="shrink-0 font-semibold text-[#7A1F48] dark:text-[#D4AF37]">
+                          {formatINR(b.profit)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-muted-foreground">
+                    Profit by Channel
+                  </p>
+                  {data.jewelleryByChannel.length === 0 ? (
+                    <p className="text-muted-foreground">No sales this month</p>
+                  ) : (
+                    data.jewelleryByChannel.map((c) => (
+                      <div key={c.label} className="flex justify-between gap-2">
+                        <span className="truncate font-medium">
+                          {c.label} ({c.units})
+                        </span>
+                        <span className="shrink-0 font-semibold text-[#7A1F48] dark:text-[#D4AF37]">
+                          {formatINR(c.profit)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>

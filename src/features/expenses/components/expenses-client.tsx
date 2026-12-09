@@ -231,11 +231,10 @@ export function ExpensesClient({ data }: { data: ExpensesPageData }) {
             key={cat}
             type="button"
             onClick={() => setCatFilter(cat)}
-            className={`min-h-[40px] shrink-0 rounded-full border px-4 text-xs font-semibold transition-colors ${
-              catFilter === cat
+            className={`min-h-[40px] shrink-0 rounded-full border px-4 text-xs font-semibold transition-colors ${catFilter === cat
                 ? "border-[#7A1F48] bg-[#7A1F48] text-white"
                 : "border-border bg-card text-foreground hover:bg-accent"
-            }`}
+              }`}
           >
             {cat}
           </button>
@@ -339,11 +338,10 @@ export function ExpensesClient({ data }: { data: ExpensesPageData }) {
                     key={cat}
                     type="button"
                     onClick={() => setCategory(cat)}
-                    className={`min-h-[38px] rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                      category === cat
+                    className={`min-h-[38px] rounded-full border px-3.5 text-xs font-semibold transition-colors ${category === cat
                         ? "border-[#7A1F48] bg-[#7A1F48] text-white"
                         : "border-border bg-card text-foreground"
-                    }`}
+                      }`}
                   >
                     {cat}
                   </button>

@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { compressImageFile } from "@/lib/image-compress";
 import { createClient } from "@/lib/supabase/client";
 import type { GarmentTypeRecord } from "@/features/measurements/types";
+import { checkOrderNumberAvailability } from "@/features/orders/actions";
 import {
   extractSlipAction,
   saveScannedSlipAction,
@@ -143,6 +144,7 @@ export function ScanSlipClient({
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [oldOrderNumber, setOldOrderNumber] = useState("");
+  const [orderNoWarning, setOrderNoWarning] = useState<string | null>(null);
   const [orderDate, setOrderDate] = useState(todayISO());
   const [deliveryDate, setDeliveryDate] = useState("");
   const [paidDate, setPaidDate] = useState("");
@@ -214,7 +216,18 @@ export function ScanSlipClient({
       setExtracted(d);
       setCustomerName(d.customerName.value ?? "");
       setPhone(d.phone.value ?? "");
-      setOldOrderNumber(d.orderNumber.value ?? "");
+      const extractedNo = (d.orderNumber.value ?? "").replace(/\D/g, "");
+      setOldOrderNumber(extractedNo);
+      if (extractedNo) {
+        const num = Number(extractedNo);
+        if (Number.isInteger(num) && num > 0) {
+          checkOrderNumberAvailability(num).then((avail) => {
+            setOrderNoWarning(avail.available ? null : avail.error ?? null);
+          });
+        }
+      } else {
+        setOrderNoWarning(null);
+      }
       setOrderDate(d.orderDate.value ?? todayISO());
       setDeliveryDate(d.deliveryDate.value ?? "");
       setPaidDate(d.paidDate.value ?? "");
@@ -748,19 +761,44 @@ export function ScanSlipClient({
                     node: (
                       <div key="orderNumber" className="space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <Label htmlFor="scan-old-no">Paper Slip #</Label>
+                          <Label htmlFor="scan-old-no">
+                            Order / Receipt No.
+                          </Label>
                           {extracted.orderNumber.confidence === "low" && (
                             <CheckThisTag />
                           )}
                         </div>
                         <Input
                           id="scan-old-no"
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          placeholder="Auto-assign next"
                           value={oldOrderNumber}
-                          onChange={(e) => setOldOrderNumber(e.target.value)}
-                          className={`min-h-[44px] rounded-xl text-base ${lowBorderClass(
-                            extracted.orderNumber.confidence
-                          )}`}
+                          onChange={(e) => {
+                            setOldOrderNumber(e.target.value.replace(/\D/g, ""));
+                            setOrderNoWarning(null);
+                          }}
+                          onBlur={async () => {
+                            const num = Number(oldOrderNumber);
+                            if (oldOrderNumber && Number.isInteger(num) && num > 0) {
+                              const avail = await checkOrderNumberAvailability(num);
+                              setOrderNoWarning(
+                                avail.available ? null : avail.error ?? null
+                              );
+                            }
+                          }}
+                          className={`min-h-[44px] rounded-xl text-base ${
+                            orderNoWarning
+                              ? "border-amber-500 bg-amber-50/70"
+                              : lowBorderClass(extracted.orderNumber.confidence)
+                          }`}
                         />
+                        {orderNoWarning && (
+                          <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                            {orderNoWarning}
+                          </p>
+                        )}
                       </div>
                     ),
                   },
