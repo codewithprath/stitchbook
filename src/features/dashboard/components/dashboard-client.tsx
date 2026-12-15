@@ -850,6 +850,96 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Karigar Dues & Work Not Yet Returned */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="rounded-[24px]">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-base">Karigar Dues</CardTitle>
+              <Link
+                href="/more/karigars"
+                className="text-xs font-semibold text-[#7A1F48] dark:text-[#F3B7CE] hover:underline"
+              >
+                Open
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p
+              className={`text-2xl font-bold ${
+                data.karigarSummary.totalDues > 0
+                  ? "text-[#EF4444]"
+                  : "text-foreground"
+              }`}
+            >
+              {formatINR(data.karigarSummary.totalDues)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Total pending payable to outside workers
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-[24px] lg:col-span-2">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-base">
+                Work Not Yet Returned ({data.karigarSummary.unreturnedJobs.length})
+              </CardTitle>
+              <Link
+                href="/more/karigars"
+                className="text-xs font-semibold text-[#7A1F48] dark:text-[#F3B7CE] hover:underline"
+              >
+                View Karigars
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {data.karigarSummary.unreturnedJobs.length === 0 ? (
+              <p className="py-2 text-sm text-muted-foreground">
+                No pending karigar work right now.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {data.karigarSummary.unreturnedJobs.map((job) => {
+                  const isOverdue =
+                    Boolean(job.due_date) && job.due_date! < data.todayIso;
+                  return (
+                    <Link
+                      key={job.id}
+                      href={`/more/karigars/${job.karigar_id}`}
+                      className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 hover:bg-accent/40 ${
+                        isOverdue
+                          ? "border-[#EF4444]/40 bg-[#EF4444]/8"
+                          : "border-border bg-card"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {job.karigar_name} · {job.work_type_name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {job.order_no ? `#${job.order_no} · ` : ""}
+                          Due:{" "}
+                          {job.due_date
+                            ? formatDateDDMMYYYY(job.due_date)
+                            : "Not set"}
+                        </p>
+                      </div>
+                      {isOverdue && (
+                        <Badge className="ml-2 shrink-0 rounded-full bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30">
+                          Overdue
+                        </Badge>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

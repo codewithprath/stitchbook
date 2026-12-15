@@ -139,6 +139,8 @@ export function ReportsClient({ data }: { data: ReportsData }) {
             Jewellery_Cost_INR: data.jewelleryCostTotal,
             Jewellery_Profit_INR: data.jewelleryProfitTotal,
             Jewellery_Stock_Bought_INR: data.jewelleryBoughtThisMonth,
+            Karigar_Payments_INR: data.karigarPaymentsTotal,
+            Karigar_Dues_Pending_INR: data.karigarDuesPending,
             Cash_INR: data.incomeByMode.cash,
             UPI_INR: data.incomeByMode.upi,
             Bank_INR: data.incomeByMode.bank,
@@ -215,6 +217,34 @@ export function ReportsClient({ data }: { data: ReportsData }) {
           Status: s.payment_status,
           Mode: s.mode.toUpperCase(),
           Customer: s.customer_name ?? "",
+        })),
+      },
+      {
+        name: "Karigar Jobs",
+        rows: data.karigarJobs.map((j) => ({
+          Given_Date: j.given_date,
+          Due_Date: j.due_date ?? "",
+          Karigar: j.karigar_name,
+          Work_Type: j.work_type_name,
+          Order_No: j.order_no ?? "",
+          Quantity: j.quantity,
+          Rate_INR: j.rate,
+          Amount_INR: j.amount,
+          Paid_INR: j.paid_amount,
+          Balance_INR: j.balance,
+          Status: j.status,
+        })),
+      },
+      {
+        name: "Karigar Payments",
+        rows: data.karigarPayments.map((p) => ({
+          Paid_Date: p.paid_on,
+          Karigar: p.karigar_name,
+          Work_Type: p.work_type_name,
+          Order_No: p.order_no ?? "",
+          Mode: p.mode.toUpperCase(),
+          Amount_INR: p.amount,
+          Note: p.note ?? "",
         })),
       },
       {
@@ -338,7 +368,7 @@ export function ReportsClient({ data }: { data: ReportsData }) {
                 {formatINR(data.netProfit)}
               </p>
               <p className="text-xs text-muted-foreground">
-                Tailoring income + jewellery profit − investments
+                Tailoring income + jewellery profit − karigar payments − investments
               </p>
             </CardContent>
           </Card>
@@ -380,6 +410,14 @@ export function ReportsClient({ data }: { data: ReportsData }) {
                 </span>
               </div>
               <div className="flex justify-between">
+                <span className="text-muted-foreground">
+                  Karigar payments (cost)
+                </span>
+                <span className="font-semibold">
+                  {formatINR(data.karigarPaymentsTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
                 <span className="text-muted-foreground">Investments</span>
                 <span className="font-semibold">
                   {formatINR(data.expensesTotal)}
@@ -402,7 +440,11 @@ export function ReportsClient({ data }: { data: ReportsData }) {
                 <strong className="text-foreground">
                   {formatINR(data.jewelleryBoughtThisMonth)}
                 </strong>{" "}
-                (not counted in net profit)
+                · Karigar dues pending:{" "}
+                <strong className="text-foreground">
+                  {formatINR(data.karigarDuesPending)}
+                </strong>{" "}
+                (neither counted in net profit)
               </p>
             </CardContent>
           </Card>
@@ -484,6 +526,56 @@ export function ReportsClient({ data }: { data: ReportsData }) {
             </CardContent>
           </Card>
         </div>
+
+        {/* Karigar Section */}
+        <Card className="rounded-[24px]">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="font-serif text-base">
+                Karigar Costs ({data.month})
+              </CardTitle>
+              <span className="text-xs font-semibold text-muted-foreground">
+                Pending dues: {formatINR(data.karigarDuesPending)}
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 text-xs">
+            <div className="space-y-1.5">
+              <p className="font-semibold text-muted-foreground">
+                Paid per Karigar
+              </p>
+              {data.karigarPaidByWorker.length === 0 ? (
+                <p className="text-muted-foreground">No payments this month</p>
+              ) : (
+                data.karigarPaidByWorker.map((row) => (
+                  <div key={row.label} className="flex justify-between gap-2">
+                    <span className="truncate font-medium">{row.label}</span>
+                    <span className="shrink-0 font-semibold">
+                      {formatINR(row.amount)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <p className="font-semibold text-muted-foreground">
+                Paid by Work Type
+              </p>
+              {data.karigarPaidByWorkType.length === 0 ? (
+                <p className="text-muted-foreground">No payments this month</p>
+              ) : (
+                data.karigarPaidByWorkType.map((row) => (
+                  <div key={row.label} className="flex justify-between gap-2">
+                    <span className="truncate font-medium">{row.label}</span>
+                    <span className="shrink-0 font-semibold">
+                      {formatINR(row.amount)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
         {data.monthlyExpenses.length > 0 && (
           <Card>

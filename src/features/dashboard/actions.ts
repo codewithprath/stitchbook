@@ -5,6 +5,8 @@ import {
   listLowStockJewellery,
 } from "@/features/jewellery/actions";
 import type { JewelleryItemRow } from "@/features/jewellery/types";
+import { getKarigarDashboardSummary } from "@/features/karigars/actions";
+import type { KarigarDashboardSummary } from "@/features/karigars/types";
 import { listOrders } from "@/features/orders/actions";
 import { getBoutiqueSettings } from "@/features/settings/actions";
 import type { OrderListItem } from "@/features/orders/types";
@@ -38,6 +40,7 @@ export type DashboardData = {
   ordersOverview: OrdersOverviewPoint[];
   lowStockJewellery: JewelleryItemRow[];
   jewelleryProfitThisMonth: number;
+  karigarSummary: KarigarDashboardSummary;
   settings: BoutiqueSettings;
 };
 
@@ -92,12 +95,13 @@ function buildOrdersOverview(
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
-  const [orders, settings, lowStockJewellery, jewelleryData] =
+  const [orders, settings, lowStockJewellery, jewelleryData, karigarSummary] =
     await Promise.all([
       listOrders(),
       getBoutiqueSettings(),
       listLowStockJewellery(),
       getJewelleryPageData(),
+      getKarigarDashboardSummary(),
     ]);
 
   const todayIso = getTodayIST();
@@ -155,6 +159,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     ordersOverview: buildOrdersOverview(orders, todayIso),
     lowStockJewellery,
     jewelleryProfitThisMonth: jewelleryData.summary.profitThisMonth,
+    karigarSummary,
     settings,
   };
 }

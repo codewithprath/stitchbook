@@ -55,18 +55,34 @@ import {
 } from "@/features/orders/constants";
 import type { OrderStatus } from "@/features/customers/types";
 import type { OrderDetailData } from "@/features/orders/types";
+import { AddKarigarJobDialog } from "@/features/karigars/components/add-karigar-job-dialog";
+import type {
+  KarigarJobRow,
+  KarigarRow,
+  KarigarWorkTypeRow,
+} from "@/features/karigars/types";
 import type { BoutiqueSettings } from "@/features/settings/types";
 
 export function OrderDetailClient({
   order,
   settings,
+  karigarContext,
 }: {
   order: OrderDetailData;
   settings: BoutiqueSettings;
+  karigarContext?: {
+    jobs: KarigarJobRow[];
+    karigars: KarigarRow[];
+    workTypes: KarigarWorkTypeRow[];
+  };
 }) {
   const router = useRouter();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [karigarJobOpen, setKarigarJobOpen] = useState(false);
+  const karigarJobs = karigarContext?.jobs ?? [];
+  const karigarCost = karigarJobs.reduce((sum, j) => sum + j.amount, 0);
+  const orderProfit = Math.round((order.total_amount - karigarCost) * 100) / 100;
   const [editingOrderNo, setEditingOrderNo] = useState(false);
   const [orderNoDraft, setOrderNoDraft] = useState(String(order.order_no));
   const [orderNoError, setOrderNoError] = useState<string | null>(null);
@@ -641,6 +657,96 @@ export function OrderDetailClient({
         orderNo={order.order_no}
         balanceDue={order.balance}
       />
+
+      {/* Owner-only Karigar Work & Profit Card (NEVER shown on receipt) */}
+      {karigarContext && (
+        <Card className="rounded-[24px] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">
+                Karigar Work (Owner Only)
+              </CardTitle>
+              <p className="text-xs text-muted-foreground">
+                Order total {formatINR(order.total_amount)} − Karigar cost{" "}
+                {formatINR(karigarCost)} ={" "}
+                <strong className="text-[#7A1F48] dark:text-[#D4AF37]">
+                  Profit {formatINR(orderProfit)}
+                </strong>
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={karigarContext.karigars.length === 0}
+              onClick={() => setKarigarJobOpen(true)}
+              className="min-h-[44px] rounded-full border-[#D4AF37] px-4 text-xs font-semibold"
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              Add karigar job
+            </Button>
+          </div>
+
+          {karigarJobs.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {karigarContext.karigars.length === 0
+                ? "Add a karigar under More → Karigars to assign outside work."
+                : "No outside karigar jobs linked to this order yet."}
+            </p>
+          ) : (
+            <div className="divide-y divide-border">
+              {karigarJobs.map((j) => (
+                <div
+                  key={j.id}
+                  className="flex items-center justify-between gap-2 py-2.5 text-sm"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/more/karigars/${j.karigar_id}`}
+                        className="font-semibold text-[#7A1F48] hover:underline dark:text-[#F3B7CE]"
+                      >
+                        {j.karigar_name}
+                      </Link>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full text-xs capitalize"
+                      >
+                        {j.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {j.work_type_name} · Qty {j.quantity} × {formatINR(j.rate)}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-semibold">{formatINR(j.amount)}</p>
+                    {j.balance > 0 && (
+                      <p className="text-xs text-[#EF4444]">
+                        Due {formatINR(j.balance)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <AddKarigarJobDialog
+            open={karigarJobOpen}
+            onOpenChange={setKarigarJobOpen}
+            karigars={karigarContext.karigars}
+            workTypes={karigarContext.workTypes}
+            defaultOrderId={order.id}
+            orderItems={order.items.map((it) => ({
+              id: it.id,
+              label: `${getGarmentLabel(it.garment_type)}${
+                it.description ? ` — ${it.description}` : ""
+              }`,
+            }))}
+          />
+        </Card>
+      )}
 
       {/* Cancel Order Confirmation */}
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>

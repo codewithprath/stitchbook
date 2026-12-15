@@ -6,6 +6,12 @@ import { createClient } from "@/lib/supabase/server";
 import { getTodayIST } from "@/features/calendar/utils";
 import { getJewelleryPageData } from "@/features/jewellery/actions";
 import { fromPaise, toPaise } from "@/features/jewellery/utils";
+import type {
+  KarigarJobRow,
+  KarigarJobStatus,
+  KarigarPaymentRow,
+} from "@/features/karigars/types";
+import { computeKarigarBalance } from "@/features/karigars/utils";
 import { getGarmentLabel } from "@/features/measurements/utils";
 import { computeOrderTotals } from "@/features/orders/utils/totals";
 import type {
@@ -14,6 +20,7 @@ import type {
   ExportOrderRow,
   GarmentPopularityRow,
   JewelleryBreakdownRow,
+  KarigarBreakdownRow,
   ReportPaymentRow,
   ReportsData,
   TopCustomerRow,
@@ -108,6 +115,8 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
     { data: rawOrders },
     { data: rawGarmentTypes },
     jewelleryData,
+    { data: rawKarigarJobs },
+    { data: rawKarigarPayments },
   ] = await Promise.all([
     supabase
       .from("payments")
@@ -133,6 +142,18 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
       .from("garment_types")
       .select("key, label"),
     getJewelleryPageData(month),
+    supabase
+      .from("karigar_jobs")
+      .select(
+        "id, karigar_id, work_type_id, order_id, order_item_id, given_date, due_date, returned_date, quantity, rate, amount, status, paid_amount, paid_date, payment_mode, note, created_at, karigars(name, phone), karigar_work_types(name), orders(order_no)"
+      )
+      .order("given_date", { ascending: false }),
+    supabase
+      .from("karigar_payments")
+      .select(
+        "id, job_id, karigar_id, amount, mode, paid_on, note, created_at, karigars(name), karigar_jobs(karigar_work_types(name), orders(order_no))"
+      )
+      .order("paid_on", { ascending: false }),
   ]);
 
   const garmentTypesList = (rawGarmentTypes ?? []) as Array<{
@@ -379,8 +400,126 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
     created_at: (c.created_at as string).slice(0, 10),
   }));
 
+  // Karigar jobs (for pending dues + Excel) and payments in this month (cost in Net Profit)
+  const karigarJobs: KarigarJobRow[] = (rawKarigarJobs ?? []).map((row) => {
+    const kRaw = row.karigars as
+      | { name?: string; phone?: string | null }
+      | Array<{ name?: string; phone?: string | null }>
+      | null;
+    const k = Array.isArray(kRaw) ? kRaw[0] : kRaw;
+    const wRaw = row.karigar_work_types as
+      | { name?: string }
+      | Array<{ name?: string }>
+      | null;
+    const w = Array.isArray(wRaw) ? wRaw[0] : wRaw;
+    const oRaw = row.orders as
+      | { order_no?: number }
+      | Array<{ order_no?: number }>
+      | null;
+    const o = Array.isArray(oRaw) ? oRaw[0] : oRaw;
+    const amount = Number(row.amount || 0);
+    const paidAmount = Number(row.paid_amount || 0);
+    return {
+      id: row.id as string,
+      karigar_id: row.karigar_id as string,
+      karigar_name: k?.name ?? "Karigar",
+      karigar_phone: k?.phone ?? null,
+      work_type_id: row.work_type_id as string,
+      work_type_name: w?.name ?? "Work",
+      order_id: (row.order_id as string | null) ?? null,
+      order_no: o?.order_no ?? null,
+      order_item_id: (row.order_item_id as string | null) ?? null,
+      given_date: row.given_date as string,
+      due_date: (row.due_date as string | null) ?? null,
+      returned_date: (row.returned_date as string | null) ?? null,
+      quantity: Number(row.quantity || 0),
+      rate: Number(row.rate || 0),
+      amount,
+      status: row.status as KarigarJobStatus,
+      paid_amount: paidAmount,
+      balance: computeKarigarBalance(amount, paidAmount),
+      paid_date: (row.paid_date as string | null) ?? null,
+      payment_mode: (row.payment_mode as "cash" | "upi" | "bank" | null) ?? null,
+      note: (row.note as string | null) ?? null,
+      created_at: row.created_at as string,
+    };
+  });
+
+  const karigarDuesPending = fromPaise(
+    karigarJobs.reduce((sum, j) => sum + toPaise(j.balance), 0)
+  );
+
+  const karigarPayments: KarigarPaymentRow[] = (rawKarigarPayments ?? [])
+    .filter((p) => (p.paid_on as string).startsWith(month))
+    .map((p) => {
+      const kRaw = p.karigars as
+        | { name?: string }
+        | Array<{ name?: string }>
+        | null;
+      const k = Array.isArray(kRaw) ? kRaw[0] : kRaw;
+      const jRaw = p.karigar_jobs as
+        | {
+            karigar_work_types?: { name?: string } | Array<{ name?: string }> | null;
+            orders?: { order_no?: number } | Array<{ order_no?: number }> | null;
+          }
+        | Array<{
+            karigar_work_types?: { name?: string } | Array<{ name?: string }> | null;
+            orders?: { order_no?: number } | Array<{ order_no?: number }> | null;
+          }>
+        | null;
+      const j = Array.isArray(jRaw) ? jRaw[0] : jRaw;
+      const w = Array.isArray(j?.karigar_work_types)
+        ? j?.karigar_work_types[0]
+        : j?.karigar_work_types;
+      const o = Array.isArray(j?.orders) ? j?.orders[0] : j?.orders;
+      return {
+        id: p.id as string,
+        job_id: p.job_id as string,
+        karigar_id: p.karigar_id as string,
+        karigar_name: k?.name ?? "Karigar",
+        work_type_name: w?.name ?? "Work",
+        order_no: o?.order_no ?? null,
+        amount: Number(p.amount || 0),
+        mode: p.mode as "cash" | "upi" | "bank",
+        paid_on: p.paid_on as string,
+        note: (p.note as string | null) ?? null,
+        created_at: p.created_at as string,
+      };
+    });
+
+  let karigarPaidPaise = 0;
+  const workerPaidMap = new Map<string, number>();
+  const workTypePaidMap = new Map<string, number>();
+  for (const kp of karigarPayments) {
+    const pPaise = toPaise(kp.amount);
+    karigarPaidPaise += pPaise;
+    workerPaidMap.set(
+      kp.karigar_name,
+      (workerPaidMap.get(kp.karigar_name) ?? 0) + pPaise
+    );
+    workTypePaidMap.set(
+      kp.work_type_name,
+      (workTypePaidMap.get(kp.work_type_name) ?? 0) + pPaise
+    );
+  }
+
+  const karigarPaymentsTotal = fromPaise(karigarPaidPaise);
+  const karigarPaidByWorker: KarigarBreakdownRow[] = Array.from(
+    workerPaidMap.entries()
+  )
+    .map(([label, p]) => ({ label, amount: fromPaise(p) }))
+    .sort((a, b) => b.amount - a.amount);
+  const karigarPaidByWorkType: KarigarBreakdownRow[] = Array.from(
+    workTypePaidMap.entries()
+  )
+    .map(([label, p]) => ({ label, amount: fromPaise(p) }))
+    .sort((a, b) => b.amount - a.amount);
+
   const netProfit = fromPaise(
-    toPaise(orderIncomeTotal) + toPaise(jewelleryProfitTotal) - toPaise(expensesTotal)
+    toPaise(orderIncomeTotal) +
+      toPaise(jewelleryProfitTotal) -
+      karigarPaidPaise -
+      toPaise(expensesTotal)
   );
 
   return {
@@ -399,6 +538,12 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
     jewelleryItems: jewelleryData.items,
     jewelleryPurchases: jewelleryData.purchases,
     jewellerySales: jewelleryData.sales,
+    karigarPaymentsTotal,
+    karigarDuesPending,
+    karigarPaidByWorker,
+    karigarPaidByWorkType,
+    karigarJobs,
+    karigarPayments,
     netProfit,
     monthlyPayments,
     monthlyExpenses,

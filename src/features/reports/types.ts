@@ -64,6 +64,15 @@ import type {
   JewelleryPurchaseRow,
   JewellerySaleRow,
 } from "@/features/jewellery/types";
+import type {
+  KarigarJobRow,
+  KarigarPaymentRow,
+} from "@/features/karigars/types";
+
+export type KarigarBreakdownRow = {
+  label: string;
+  amount: number;
+};
 
 export type JewelleryBreakdownRow = {
   label: string;
@@ -88,6 +97,12 @@ export type ReportsData = {
   jewelleryItems: JewelleryItemRow[];
   jewelleryPurchases: JewelleryPurchaseRow[];
   jewellerySales: JewellerySaleRow[];
+  karigarPaymentsTotal: number;
+  karigarDuesPending: number;
+  karigarPaidByWorker: KarigarBreakdownRow[];
+  karigarPaidByWorkType: KarigarBreakdownRow[];
+  karigarJobs: KarigarJobRow[];
+  karigarPayments: KarigarPaymentRow[];
   netProfit: number;
   monthlyPayments: ReportPaymentRow[];
   monthlyExpenses: ExpenseRow[];

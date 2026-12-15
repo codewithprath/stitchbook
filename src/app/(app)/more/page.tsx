@@ -9,6 +9,7 @@ import {
   LogOut,
   Receipt,
   Ruler,
+  Scissors,
   Store,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,25 @@ export default function MorePage() {
                 <CardTitle className="text-base">Investments</CardTitle>
                 <CardDescription>
                   Track thread, lining, rent, and receipt photos
+                </CardDescription>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 shrink-0 text-stone-400" />
+          </CardHeader>
+        </Card>
+      </Link>
+
+      <Link href="/more/karigars" className="block">
+        <Card className="transition-colors hover:bg-muted/50">
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
+                <Scissors className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-base">Karigars</CardTitle>
+                <CardDescription>
+                  Outside workers for pico/fall, hooks, tarpai &amp; dues
                 </CardDescription>
               </div>
             </div>

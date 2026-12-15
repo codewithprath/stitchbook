@@ -1,20 +1,28 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { getOrderKarigarContext } from "@/features/karigars/actions";
 import { getOrderDetail } from "@/features/orders/actions";
 import { getBoutiqueSettings } from "@/features/settings/actions";
 import { OrderDetailClient } from "@/features/orders/components/order-detail-client";
 
 async function OrderDetailLoader({ id }: { id: string }) {
   await connection();
-  const [order, settings] = await Promise.all([
+  const [order, settings, karigarContext] = await Promise.all([
     getOrderDetail(id),
     getBoutiqueSettings(),
+    getOrderKarigarContext(id),
   ]);
   if (!order) {
     notFound();
   }
-  return <OrderDetailClient order={order} settings={settings} />;
+  return (
+    <OrderDetailClient
+      order={order}
+      settings={settings}
+      karigarContext={karigarContext}
+    />
+  );
 }
 
 export default async function OrderDetailPage({
