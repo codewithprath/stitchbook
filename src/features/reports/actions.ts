@@ -7,6 +7,7 @@ import { getTodayIST } from "@/features/calendar/utils";
 import { getJewelleryPageData } from "@/features/jewellery/actions";
 import { fromPaise, toPaise } from "@/features/jewellery/utils";
 import { getGarmentLabel } from "@/features/measurements/utils";
+import { computeOrderTotals } from "@/features/orders/utils/totals";
 import type {
   ExpenseRow,
   ExportCustomerRow,
@@ -125,7 +126,7 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
     supabase
       .from("orders")
       .select(
-        "id, order_no, customer_id, order_date, delivery_date, status, is_urgent, discount, paid_date, customers(name, phone), order_items(garment_type, price), payments(amount)"
+        "id, order_no, customer_id, order_date, delivery_date, status, is_urgent, discount, paid_date, customers(name, phone), order_items(garment_type, price), order_extras(quantity, unit_price), payments(amount)"
       )
       .order("order_no", { ascending: false }),
     supabase
@@ -308,14 +309,20 @@ export async function getReportsData(monthParam?: string): Promise<ReportsData> 
         garment_type: string;
         price: number | string;
       }> | null) ?? [];
+    const extras =
+      (o.order_extras as Array<{
+        quantity: number | string;
+        unit_price: number | string;
+      }> | null) ?? [];
     const payments =
       (o.payments as Array<{ amount: number | string }> | null) ?? [];
 
-    const subtotal = items.reduce((s, i) => s + Number(i.price || 0), 0);
-    const discount = Number(o.discount || 0);
-    const total = Math.max(0, subtotal - discount);
-    const paid = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
-    const balance = Math.max(0, total - paid);
+    const { subtotal, discount, total, paid, balance } = computeOrderTotals({
+      items,
+      extras,
+      discount: Number(o.discount || 0),
+      payments,
+    });
 
     const orderDate = o.order_date as string;
     for (const item of items) {

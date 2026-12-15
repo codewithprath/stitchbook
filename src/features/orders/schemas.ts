@@ -26,6 +26,13 @@ export const orderItemInputSchema = z.object({
   measurementSetId: z.string().uuid().nullable().optional(),
 });
 
+export const orderExtraInputSchema = z.object({
+  name: z.string().trim().min(1, "Extra item name is required").max(120),
+  quantity: z.number().positive("Quantity must be greater than 0"),
+  unitPrice: z.number().min(0, "Price cannot be negative"),
+  orderItemId: z.string().uuid().nullable().optional(),
+});
+
 export const orderInputSchema = z.object({
   orderNo: z
     .number()
@@ -45,6 +52,7 @@ export const orderInputSchema = z.object({
   items: z
     .array(orderItemInputSchema)
     .min(1, "Add at least one garment to the order"),
+  extras: z.array(orderExtraInputSchema).optional(),
   advancePayment: z
     .object({
       amount: z.number().positive(),
@@ -57,4 +65,5 @@ export const orderInputSchema = z.object({
 
 export type OrderInput = z.infer<typeof orderInputSchema>;
 export type OrderItemInput = z.infer<typeof orderItemInputSchema>;
+export type OrderExtraInput = z.infer<typeof orderExtraInputSchema>;
 export type PaymentInput = z.infer<typeof paymentInputSchema>;

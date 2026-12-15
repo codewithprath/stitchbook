@@ -97,6 +97,9 @@ export function BoutiqueSettingsClient({
 }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
+  const [activeSection, setActiveSection] = useState<
+    "boutique" | "garments" | "festivals" | "templates" | "appearance" | "security"
+  >("boutique");
 
   // Boutique details
   const [boutiqueName, setBoutiqueName] = useState(
@@ -573,10 +576,45 @@ export function BoutiqueSettingsClient({
         </p>
       </div>
 
+      {/* Section Tabs (one section at a time, horizontally scrollable on mobile) */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {(
+          [
+            { key: "boutique", label: "Boutique", icon: Store },
+            { key: "garments", label: "Garments & Fields", icon: Ruler },
+            { key: "templates", label: "WhatsApp", icon: MessageCircle },
+            { key: "festivals", label: "Festival Dates", icon: CalendarHeart },
+            { key: "appearance", label: "Appearance", icon: Sun },
+            { key: "security", label: "Security", icon: ShieldCheck },
+          ] as const
+        ).map(({ key, label, icon: Icon }) => {
+          const active = activeSection === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setActiveSection(key)}
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${
+                active
+                  ? "border-[#7A1F48] bg-[#7A1F48] text-white"
+                  : "border-border bg-card text-foreground hover:border-[#B84C74]"
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
       <form onSubmit={handleSave} className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+        <div className="space-y-6">
           {/* 1. Boutique Details */}
-          <Card className="rounded-[24px]">
+          <Card
+            className={
+              activeSection === "boutique" ? "rounded-[24px]" : "hidden"
+            }
+          >
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 font-serif text-lg">
                 <Store className="h-5 w-5 text-[#7A1F48] dark:text-[#D4AF37]" />
@@ -693,7 +731,11 @@ export function BoutiqueSettingsClient({
           {/* 2. Appearance + Security */}
           <div className="space-y-6">
             {/* Appearance */}
-            <Card className="rounded-[24px]">
+            <Card
+              className={
+                activeSection === "appearance" ? "rounded-[24px]" : "hidden"
+              }
+            >
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 font-serif text-lg">
                   <Sun className="h-5 w-5 text-[#7A1F48] dark:text-[#D4AF37]" />
@@ -734,7 +776,11 @@ export function BoutiqueSettingsClient({
             </Card>
 
             {/* Security */}
-            <Card className="rounded-[24px]">
+            <Card
+              className={
+                activeSection === "security" ? "rounded-[24px]" : "hidden"
+              }
+            >
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 font-serif text-lg">
                   <ShieldCheck className="h-5 w-5 text-[#7A1F48] dark:text-[#D4AF37]" />
@@ -859,7 +905,11 @@ export function BoutiqueSettingsClient({
         </div>
 
         {/* 3. Garment Types & Measurement Fields */}
-        <Card className="rounded-[24px]">
+        <Card
+          className={
+            activeSection === "garments" ? "rounded-[24px]" : "hidden"
+          }
+        >
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 font-serif text-lg">
               <Ruler className="h-5 w-5 text-[#7A1F48] dark:text-[#D4AF37]" />
@@ -1269,9 +1319,13 @@ export function BoutiqueSettingsClient({
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+        <div className="space-y-6">
           {/* 4. Festival Dates & Max Orders Per Day */}
-          <Card className="rounded-[24px]">
+          <Card
+            className={
+              activeSection === "festivals" ? "rounded-[24px]" : "hidden"
+            }
+          >
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 font-serif text-lg">
                 <CalendarHeart className="h-5 w-5 text-[#7A1F48] dark:text-[#D4AF37]" />
@@ -1348,7 +1402,11 @@ export function BoutiqueSettingsClient({
           </Card>
 
           {/* 5. WhatsApp Message Templates */}
-          <Card className="rounded-[24px]">
+          <Card
+            className={
+              activeSection === "templates" ? "rounded-[24px]" : "hidden"
+            }
+          >
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 font-serif text-lg">
                 <MessageCircle className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
@@ -1428,7 +1486,7 @@ export function BoutiqueSettingsClient({
           </p>
         )}
 
-        <div className="sticky bottom-4 z-20 flex justify-end">
+        <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 flex justify-end md:bottom-4">
           <Button
             type="submit"
             disabled={isPending}
@@ -1440,7 +1498,11 @@ export function BoutiqueSettingsClient({
       </form>
 
       {/* Evening Push Notifications */}
-      <Card className="rounded-[24px]">
+      <Card
+        className={
+          activeSection === "security" ? "rounded-[24px]" : "hidden"
+        }
+      >
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 font-serif text-lg">
             <Bell className="h-5 w-5 text-[#7A1F48] dark:text-[#D4AF37]" />

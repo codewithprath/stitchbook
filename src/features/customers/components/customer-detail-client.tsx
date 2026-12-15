@@ -134,22 +134,22 @@ export function CustomerDetailClient({ data }: { data: CustomerDetailData }) {
 
       {/* Segmented Pill Tabs */}
       <Tabs defaultValue="overview" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3 rounded-full bg-muted p-1 sm:w-auto sm:inline-flex h-12">
+        <TabsList className="flex w-full justify-start gap-1 overflow-x-auto rounded-full bg-muted p-1 sm:w-auto sm:inline-flex h-12">
           <TabsTrigger
             value="overview"
-            className="min-h-[40px] rounded-full text-sm font-semibold data-[active]:bg-[#7A1F48] data-[active]:text-white"
+            className="min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-semibold data-[active]:bg-[#7A1F48] data-[active]:text-white"
           >
             Overview
           </TabsTrigger>
           <TabsTrigger
             value="measurements"
-            className="min-h-[40px] rounded-full text-sm font-semibold data-[active]:bg-[#7A1F48] data-[active]:text-white"
+            className="min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-semibold data-[active]:bg-[#7A1F48] data-[active]:text-white"
           >
             Measurements ({measurementSets.length})
           </TabsTrigger>
           <TabsTrigger
             value="orders"
-            className="min-h-[40px] rounded-full text-sm font-semibold data-[active]:bg-[#7A1F48] data-[active]:text-white"
+            className="min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-semibold data-[active]:bg-[#7A1F48] data-[active]:text-white"
           >
             Orders ({orders.length})
           </TabsTrigger>

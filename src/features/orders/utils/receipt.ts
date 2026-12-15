@@ -1,5 +1,6 @@
 import { formatDateDDMMYYYY, formatINR, normalizeIndianPhone } from "@/lib/format";
 import { getGarmentLabel } from "@/features/measurements/utils";
+import { computeExtraLineTotal } from "@/features/orders/utils/totals";
 import type { OrderDetailData } from "@/features/orders/types";
 import type { BoutiqueSettings } from "@/features/settings/types";
 
@@ -132,25 +133,38 @@ export async function generateReceiptImageBlob(
   ctx.stroke();
   y += 28;
 
-  // Items (cap visible lines to fit square cleanly)
-  const maxItems = Math.min(order.items.length, 5);
+  const lineEntries: Array<{ label: string; amount: number }> = [
+    ...order.items.map((item) => ({
+      label: item.description
+        ? `${getGarmentLabel(item.garment_type)} (${item.description})`
+        : getGarmentLabel(item.garment_type),
+      amount: item.price,
+    })),
+    ...order.extras.map((ext) => ({
+      label:
+        ext.quantity !== 1
+          ? `${ext.name} (${ext.quantity} × ${formatINR(ext.unit_price)})`
+          : ext.name,
+      amount: computeExtraLineTotal(ext.quantity, ext.unit_price),
+    })),
+  ];
+
+  // Items + extras (cap visible lines to fit square cleanly)
+  const maxItems = Math.min(lineEntries.length, 6);
   ctx.font = "17px sans-serif";
   for (let i = 0; i < maxItems; i++) {
-    const item = order.items[i];
-    const label = item.description
-      ? `${getGarmentLabel(item.garment_type)} (${item.description})`
-      : getGarmentLabel(item.garment_type);
+    const entry = lineEntries[i];
     ctx.fillStyle = "#2A1620";
-    ctx.fillText(label.slice(0, 44), pad, y);
+    ctx.fillText(entry.label.slice(0, 44), pad, y);
     ctx.textAlign = "right";
-    ctx.fillText(formatINR(item.price), size - pad, y);
+    ctx.fillText(formatINR(entry.amount), size - pad, y);
     ctx.textAlign = "left";
     y += 30;
   }
-  if (order.items.length > maxItems) {
+  if (lineEntries.length > maxItems) {
     ctx.fillStyle = "#735A64";
     ctx.font = "italic 14px sans-serif";
-    ctx.fillText(`+${order.items.length - maxItems} more item(s)`, pad, y);
+    ctx.fillText(`+${lineEntries.length - maxItems} more item(s)`, pad, y);
     y += 24;
   }
 

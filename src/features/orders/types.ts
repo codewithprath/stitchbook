@@ -22,6 +22,16 @@ export type OrderItemRow = {
   photos: OrderItemPhotoRow[];
 };
 
+export type OrderExtraRow = {
+  id: string;
+  order_id: string;
+  order_item_id: string | null;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  created_at: string;
+};
+
 export type OrderPaymentRow = {
   id: string;
   order_id: string;
@@ -63,7 +73,10 @@ export type OrderDetailData = {
   paid_date: string | null;
   created_at: string;
   items: OrderItemRow[];
+  extras: OrderExtraRow[];
   payments: OrderPaymentRow[];
+  items_total: number;
+  extras_total: number;
   subtotal: number;
   total_amount: number;
   paid_amount: number;

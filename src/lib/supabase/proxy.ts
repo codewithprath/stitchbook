@@ -2,6 +2,18 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
+  // Skip Supabase Auth round-trip on static/public assets and cron routes
+  if (
+    pathname === "/sw.js" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname.startsWith("/icons/") ||
+    pathname.startsWith("/api/cron/")
+  ) {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -40,21 +52,15 @@ export async function updateSession(request: NextRequest) {
     user = null;
   }
 
-  const pathname = request.nextUrl.pathname;
-  const isPublicRoute =
-    pathname === "/login" ||
-    pathname === "/sw.js" ||
-    pathname === "/manifest.webmanifest" ||
-    pathname.startsWith("/icons/") ||
-    pathname.startsWith("/api/cron/");
+  const isLoginRoute = pathname === "/login";
 
-  if (!user && !isPublicRoute) {
+  if (!user && !isLoginRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  if (user && pathname === "/login") {
+  if (user && isLoginRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
@@ -62,4 +68,3 @@ export async function updateSession(request: NextRequest) {
 
   return supabaseResponse;
 }
-

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateDDMMYYYY, formatINR } from "@/lib/format";
+import { computeExtraLineTotal } from "@/features/orders/utils/totals";
 import { getGarmentLabel } from "@/features/measurements/utils";
 import { getStatusMeta } from "@/features/orders/constants";
 import {
@@ -271,6 +272,26 @@ export function OrderReceiptClient({
                     className="py-2 text-right font-semibold text-[#2A1620] print:text-black align-top"
                   >
                     {formatINR(item.price)}
+                  </td>
+                </tr>
+              ))}
+              {order.extras.map((ext) => (
+                <tr key={ext.id}>
+                  <td className="py-2 pr-3">
+                    <p className="font-semibold text-[#2A1620] print:text-black">
+                      {ext.name}
+                    </p>
+                    {ext.quantity !== 1 && (
+                      <p className="text-xs text-[#735A64] print:text-black">
+                        {ext.quantity} × {formatINR(ext.unit_price)}
+                      </p>
+                    )}
+                  </td>
+                  <td
+                    style={{ fontFamily: "var(--font-heading)" }}
+                    className="py-2 text-right font-semibold text-[#2A1620] print:text-black align-top"
+                  >
+                    {formatINR(computeExtraLineTotal(ext.quantity, ext.unit_price))}
                   </td>
                 </tr>
               ))}

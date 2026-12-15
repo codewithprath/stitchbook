@@ -45,6 +45,7 @@ import {
   updateOrderNumber,
   updateOrderStatus,
 } from "@/features/orders/actions";
+import { computeExtraLineTotal } from "@/features/orders/utils/totals";
 import { OrderItemPhotos } from "@/features/designs/components/order-item-photos";
 import { RecordPaymentDialog } from "@/features/orders/components/record-payment-dialog";
 import {
@@ -439,6 +440,35 @@ export function OrderDetailClient({
           </Card>
         ))}
       </div>
+
+      {/* Extras (only shown when present) */}
+      {order.extras.length > 0 && (
+        <Card className="p-4 space-y-2.5">
+          <CardTitle className="text-base">
+            Extras ({order.extras.length})
+          </CardTitle>
+          <div className="divide-y divide-border">
+            {order.extras.map((ext) => (
+              <div
+                key={ext.id}
+                className="flex items-center justify-between gap-2 py-2 text-sm"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold">{ext.name}</p>
+                  {ext.quantity !== 1 && (
+                    <p className="text-xs text-muted-foreground">
+                      {ext.quantity} × {formatINR(ext.unit_price)}
+                    </p>
+                  )}
+                </div>
+                <span className="font-semibold shrink-0">
+                  {formatINR(computeExtraLineTotal(ext.quantity, ext.unit_price))}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Payment Summary */}
       <Card>

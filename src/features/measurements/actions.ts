@@ -38,12 +38,9 @@ export type GarmentTypeActionResult = {
 function revalidateAllGarmentPaths() {
   revalidatePath("/customers");
   revalidatePath("/orders");
-  revalidatePath("/orders/new");
-  revalidatePath("/orders/scan");
-  revalidatePath("/designs");
+  revalidatePath("/gallery");
   revalidatePath("/reports");
   revalidatePath("/more/settings");
-  revalidatePath("/more/measurements");
 }
 
 export async function listGarmentTypes(options?: {

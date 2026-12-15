@@ -15,10 +15,12 @@ import type { OrderItemPhotoRow } from "@/features/designs/types";
 import type {
   CustomerMeasurementOption,
   OrderDetailData,
+  OrderExtraRow,
   OrderItemRow,
   OrderListItem,
   OrderPaymentRow,
 } from "@/features/orders/types";
+import { computeOrderTotals } from "@/features/orders/utils/totals";
 
 export type OrderActionResult = {
   ok: boolean;
@@ -31,7 +33,7 @@ export async function listOrders(): Promise<OrderListItem[]> {
   const { data, error } = await supabase
     .from("orders")
     .select(
-      "id, order_no, customer_id, order_date, delivery_date, status, is_urgent, discount, customers(name, phone), order_items(garment_type, description, price), payments(amount)"
+      "id, order_no, customer_id, order_date, delivery_date, status, is_urgent, discount, customers(name, phone), order_items(garment_type, description, price), order_extras(quantity, unit_price), payments(amount)"
     )
     .order("delivery_date", { ascending: true, nullsFirst: false })
     .order("order_no", { ascending: false });
@@ -53,13 +55,21 @@ export async function listOrders(): Promise<OrderListItem[]> {
         description: string | null;
         price: number | string;
       }> | null) ?? [];
+    const extras =
+      (row.order_extras as Array<{
+        quantity: number | string;
+        unit_price: number | string;
+      }> | null) ?? [];
     const payments =
       (row.payments as Array<{ amount: number | string }> | null) ?? [];
 
-    const subtotal = items.reduce((s, i) => s + Number(i.price || 0), 0);
-    const discount = Number(row.discount || 0);
-    const totalAmount = Math.max(0, subtotal - discount);
-    const paidAmount = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const { discount, total: totalAmount, paid: paidAmount } =
+      computeOrderTotals({
+        items,
+        extras,
+        discount: Number(row.discount || 0),
+        payments,
+      });
 
     const summary = items
       .map((i) => i.description?.trim() || getGarmentLabel(i.garment_type))
@@ -92,7 +102,7 @@ export async function getOrderDetail(
   const { data: row, error } = await supabase
     .from("orders")
     .select(
-      "id, order_no, customer_id, order_date, delivery_date, status, is_urgent, discount, paid_date, created_at, customers(name, phone), order_items(id, order_id, garment_type, description, design_note, price, measurement_set_id, measurement_sets(id, garment_type, unit, measured_on, measurement_values(field_key, values)), order_item_photos(id, order_item_id, url, storage_path, label, created_at)), payments(id, order_id, amount, mode, paid_on, note)"
+      "id, order_no, customer_id, order_date, delivery_date, status, is_urgent, discount, paid_date, created_at, customers(name, phone), order_items(id, order_id, garment_type, description, design_note, price, measurement_set_id, measurement_sets(id, garment_type, unit, measured_on, measurement_values(field_key, values)), order_item_photos(id, order_item_id, url, storage_path, label, created_at)), order_extras(id, order_id, order_item_id, name, quantity, unit_price, created_at), payments(id, order_id, amount, mode, paid_on, note)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -171,10 +181,32 @@ export async function getOrderDetail(
     note: p.note,
   }));
 
-  const subtotal = items.reduce((s, i) => s + i.price, 0);
-  const discount = Number(row.discount || 0);
-  const totalAmount = Math.max(0, subtotal - discount);
-  const paidAmount = payments.reduce((s, p) => s + p.amount, 0);
+  const extras: OrderExtraRow[] = (
+    (row.order_extras as Array<{
+      id: string;
+      order_id: string;
+      order_item_id: string | null;
+      name: string;
+      quantity: number | string;
+      unit_price: number | string;
+      created_at: string;
+    }> | null) ?? []
+  ).map((e) => ({
+    id: e.id,
+    order_id: e.order_id,
+    order_item_id: e.order_item_id,
+    name: e.name,
+    quantity: Number(e.quantity || 1),
+    unit_price: Number(e.unit_price || 0),
+    created_at: e.created_at,
+  }));
+
+  const totals = computeOrderTotals({
+    items,
+    extras,
+    discount: Number(row.discount || 0),
+    payments,
+  });
 
   return {
     id: row.id as string,
@@ -186,15 +218,18 @@ export async function getOrderDetail(
     delivery_date: (row.delivery_date as string | null) ?? null,
     status: row.status as OrderStatus,
     is_urgent: Boolean(row.is_urgent),
-    discount,
+    discount: totals.discount,
     paid_date: (row.paid_date as string | null) ?? null,
     created_at: row.created_at as string,
     items,
+    extras,
     payments,
-    subtotal,
-    total_amount: totalAmount,
-    paid_amount: paidAmount,
-    balance: Math.max(0, totalAmount - paidAmount),
+    items_total: totals.itemsTotal,
+    extras_total: totals.extrasTotal,
+    subtotal: totals.subtotal,
+    total_amount: totals.total,
+    paid_amount: totals.paid,
+    balance: totals.balance,
   };
 }
 
@@ -244,7 +279,7 @@ async function syncOrderPaidDate(
 ) {
   const { data: order } = await supabase
     .from("orders")
-    .select("discount, order_items(price), payments(amount, paid_on)")
+    .select("discount, order_items(price), order_extras(quantity, unit_price), payments(amount, paid_on)")
     .eq("id", orderId)
     .maybeSingle();
 
@@ -252,13 +287,21 @@ async function syncOrderPaidDate(
 
   const items =
     (order.order_items as Array<{ price: number | string }> | null) ?? [];
+  const extras =
+    (order.order_extras as Array<{
+      quantity: number | string;
+      unit_price: number | string;
+    }> | null) ?? [];
   const payments =
     (order.payments as Array<{ amount: number | string; paid_on: string }> | null) ??
     [];
 
-  const subtotal = items.reduce((s, i) => s + Number(i.price || 0), 0);
-  const total = Math.max(0, subtotal - Number(order.discount || 0));
-  const paid = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const { total, paid } = computeOrderTotals({
+    items,
+    extras,
+    discount: Number(order.discount || 0),
+    payments,
+  });
 
   let paidDate: string | null = null;
   if (payments.length > 0 && paid >= total) {
@@ -415,6 +458,17 @@ export async function createOrder(
     };
   }
 
+  if (parsed.data.extras && parsed.data.extras.length > 0) {
+    const extraRows = parsed.data.extras.map((ext) => ({
+      order_id: orderRow.id as string,
+      order_item_id: ext.orderItemId || null,
+      name: ext.name,
+      quantity: ext.quantity,
+      unit_price: ext.unitPrice,
+    }));
+    await supabase.from("order_extras").insert(extraRows);
+  }
+
   if (parsed.data.advancePayment && parsed.data.advancePayment.amount > 0) {
     await supabase.from("payments").insert({
       order_id: orderRow.id as string,
@@ -497,6 +551,18 @@ export async function updateOrder(
 
   if (insError) {
     return { ok: false, error: insError.message };
+  }
+
+  await supabase.from("order_extras").delete().eq("order_id", id);
+  if (parsed.data.extras && parsed.data.extras.length > 0) {
+    const extraRows = parsed.data.extras.map((ext) => ({
+      order_id: id,
+      order_item_id: ext.orderItemId || null,
+      name: ext.name,
+      quantity: ext.quantity,
+      unit_price: ext.unitPrice,
+    }));
+    await supabase.from("order_extras").insert(extraRows);
   }
 
   await syncOrderPaidDate(supabase, id);

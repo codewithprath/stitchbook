@@ -1219,7 +1219,7 @@ export function ScanSlipClient({
             )}
 
             {/* Sticky plum Save pill */}
-            <div className="sticky bottom-4 z-20 pt-2">
+            <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 pt-2 md:bottom-4">
               <Button
                 type="submit"
                 disabled={isPending}

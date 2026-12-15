@@ -1,11 +1,11 @@
 /**
  * Compress an image file client-side using canvas before uploading to Supabase Storage.
- * Resizes longest edge to max 1280px and encodes as JPEG (quality 0.8).
+ * Resizes longest edge to max 1600px and encodes as JPEG (quality 0.7).
  */
 export async function compressImageFile(
   file: File,
-  maxDimension = 1280,
-  quality = 0.8
+  maxDimension = 1600,
+  quality = 0.7
 ): Promise<Blob> {
   const bitmapUrl = URL.createObjectURL(file);
   try {

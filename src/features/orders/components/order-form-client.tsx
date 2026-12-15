@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Check,
   Flame,
+  Pencil,
   Plus,
   Ruler,
   Search,
@@ -18,6 +19,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +39,10 @@ import {
   getCustomerMeasurementOptions,
   updateOrder,
 } from "@/features/orders/actions";
+import {
+  computeExtraLineTotal,
+  computeOrderTotals,
+} from "@/features/orders/utils/totals";
 import type { CustomerRow } from "@/features/customers/types";
 import type {
   CustomerMeasurementOption,
@@ -47,6 +58,53 @@ type DraftItem = {
   price: string;
   measurementSetId: string;
 };
+
+type DraftExtra = {
+  key: string;
+  name: string;
+  quantity: string;
+  unitPrice: string;
+};
+
+type RecentExtraSuggestion = {
+  name: string;
+  unitPrice: number;
+};
+
+const QUICK_PICK_EXTRAS = [
+  "Lining",
+  "Latkan",
+  "Hooks and eyes",
+  "Buttons",
+  "Piping",
+  "Other",
+] as const;
+
+const RECENT_EXTRAS_KEY = "stitchbook_recent_extras";
+
+function loadRecentExtras(): RecentExtraSuggestion[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_EXTRAS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as RecentExtraSuggestion[]) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberRecentExtra(name: string, unitPrice: number) {
+  if (typeof window === "undefined") return;
+  try {
+    const current = loadRecentExtras().filter(
+      (r) => r.name.toLowerCase() !== name.trim().toLowerCase()
+    );
+    const updated = [{ name: name.trim(), unitPrice }, ...current].slice(0, 8);
+    window.localStorage.setItem(RECENT_EXTRAS_KEY, JSON.stringify(updated));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 type OrderFormClientProps = {
   customers: CustomerRow[];
@@ -167,8 +225,76 @@ export function OrderFormClient({
     ];
   });
 
+  const [extras, setExtras] = useState<DraftExtra[]>(() => {
+    if (existingOrder && existingOrder.extras.length > 0) {
+      return existingOrder.extras.map((e) => ({
+        key: e.id,
+        name: e.name,
+        quantity: String(e.quantity),
+        unitPrice: String(e.unit_price),
+      }));
+    }
+    return [];
+  });
+  const [extraDialogOpen, setExtraDialogOpen] = useState(false);
+  const [editingExtraKey, setEditingExtraKey] = useState<string | null>(null);
+  const [extraName, setExtraName] = useState("");
+  const [extraQty, setExtraQty] = useState("1");
+  const [extraPrice, setExtraPrice] = useState("");
+  const [recentExtras, setRecentExtras] = useState<RecentExtraSuggestion[]>([]);
+
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function openAddExtra() {
+    setRecentExtras(loadRecentExtras());
+    setEditingExtraKey(null);
+    setExtraName("");
+    setExtraQty("1");
+    setExtraPrice("");
+    setExtraDialogOpen(true);
+  }
+
+  function openEditExtra(extra: DraftExtra) {
+    setRecentExtras(loadRecentExtras());
+    setEditingExtraKey(extra.key);
+    setExtraName(extra.name);
+    setExtraQty(extra.quantity);
+    setExtraPrice(extra.unitPrice);
+    setExtraDialogOpen(true);
+  }
+
+  function handleSaveExtra() {
+    const trimmedName = extraName.trim();
+    const qty = Number(extraQty || 1);
+    const price = Number(extraPrice || 0);
+    if (!trimmedName || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
+      return;
+    }
+
+    rememberRecentExtra(trimmedName, price);
+
+    if (editingExtraKey) {
+      setExtras((prev) =>
+        prev.map((e) =>
+          e.key === editingExtraKey
+            ? { ...e, name: trimmedName, quantity: String(qty), unitPrice: String(price) }
+            : e
+        )
+      );
+    } else {
+      setExtras((prev) => [
+        ...prev,
+        {
+          key: `extra-${Date.now()}`,
+          name: trimmedName,
+          quantity: String(qty),
+          unitPrice: String(price),
+        },
+      ]);
+    }
+    setExtraDialogOpen(false);
+  }
 
   useEffect(() => {
     if (!customerId) return;
@@ -213,11 +339,14 @@ export function OrderFormClient({
 
   const subtotal = useMemo(
     () =>
-      items.reduce((sum, item) => {
-        const p = Number(item.price);
-        return sum + (Number.isFinite(p) && p > 0 ? p : 0);
-      }, 0),
-    [items]
+      computeOrderTotals({
+        items: items.map((i) => ({ price: Number(i.price) || 0 })),
+        extras: extras.map((e) => ({
+          quantity: Number(e.quantity) || 0,
+          unit_price: Number(e.unitPrice) || 0,
+        })),
+      }).subtotal,
+    [items, extras]
   );
 
   const discountNum = useMemo(() => {
@@ -393,6 +522,11 @@ export function OrderFormClient({
         isUrgent,
         discount: discountNum,
         items: parsedItems,
+        extras: extras.map((e) => ({
+          name: e.name.trim(),
+          quantity: Number(e.quantity || 1),
+          unitPrice: Number(e.unitPrice || 0),
+        })),
         ...(!isEdit && adv > 0
           ? {
               advancePayment: {
@@ -865,6 +999,207 @@ export function OrderFormClient({
               </Card>
             );
           })}
+
+          {/* Optional Extras Section (starts empty; shows only + Add item) */}
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold">Extras (optional)</h2>
+                {extras.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Lining, latkan, hooks, buttons, piping
+                  </p>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={openAddExtra}
+                className="min-h-[44px] rounded-full border-[#D4AF37] px-4 text-xs font-semibold text-[#8C6A08] dark:text-[#F4D984]"
+              >
+                <Plus className="mr-1 h-4 w-4" />
+                Add item
+              </Button>
+            </div>
+
+            {extras.length > 0 && (
+              <div className="divide-y divide-border">
+                {extras.map((ext) => {
+                  const lineTotal = computeExtraLineTotal(
+                    Number(ext.quantity || 1),
+                    Number(ext.unitPrice || 0)
+                  );
+                  return (
+                    <div
+                      key={ext.key}
+                      className="flex items-center justify-between gap-2 py-2.5 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{ext.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {ext.quantity} × {formatINR(Number(ext.unitPrice || 0))}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="font-semibold mr-1">
+                          {formatINR(lineTotal)}
+                        </span>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => openEditExtra(ext)}
+                          aria-label={`Edit ${ext.name}`}
+                          className="h-9 w-9 rounded-full"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() =>
+                            setExtras((prev) =>
+                              prev.filter((row) => row.key !== ext.key)
+                            )
+                          }
+                          aria-label={`Remove ${ext.name}`}
+                          className="h-9 w-9 rounded-full text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          {/* Add / Edit Extra Item Bottom Sheet */}
+          <Dialog open={extraDialogOpen} onOpenChange={setExtraDialogOpen}>
+            <DialogContent className="sm:max-w-md rounded-[24px]">
+              <DialogHeader>
+                <DialogTitle className="font-serif text-lg">
+                  {editingExtraKey ? "Edit Extra Item" : "Add Extra Item"}
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 pt-1">
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_PICK_EXTRAS.map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setExtraName(label === "Other" ? "" : label)}
+                      className={`min-h-[38px] rounded-full border px-3.5 text-xs font-semibold transition ${
+                        extraName === label
+                          ? "border-[#7A1F48] bg-[#7A1F48] text-white"
+                          : "border-border bg-card text-foreground hover:border-[#B84C74]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {recentExtras.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Recent suggestions
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {recentExtras.map((rec) => (
+                        <button
+                          key={rec.name}
+                          type="button"
+                          onClick={() => {
+                            setExtraName(rec.name);
+                            setExtraPrice(String(rec.unitPrice));
+                          }}
+                          className="min-h-[34px] rounded-full border border-[#D4AF37]/50 bg-[#FFFDF9] px-3 text-xs font-medium text-foreground dark:bg-[#24111B]"
+                        >
+                          {rec.name} · {formatINR(rec.unitPrice)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="extra-name">Item Name *</Label>
+                  <Input
+                    id="extra-name"
+                    placeholder="e.g. Cotton Lining, Tassels"
+                    value={extraName}
+                    onChange={(e) => setExtraName(e.target.value)}
+                    className="min-h-[48px]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="extra-qty">Quantity</Label>
+                    <Input
+                      id="extra-qty"
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      min="0.01"
+                      value={extraQty}
+                      onChange={(e) => setExtraQty(e.target.value)}
+                      className="min-h-[48px]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="extra-price">Price / unit (₹) *</Label>
+                    <Input
+                      id="extra-price"
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      min="0"
+                      placeholder="e.g. 150"
+                      value={extraPrice}
+                      onChange={(e) => setExtraPrice(e.target.value)}
+                      className="min-h-[48px]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between rounded-2xl bg-muted/50 px-3.5 py-2.5 text-sm">
+                  <span className="text-muted-foreground">Line total</span>
+                  <span className="font-bold">
+                    {formatINR(
+                      computeExtraLineTotal(
+                        Number(extraQty || 1),
+                        Number(extraPrice || 0)
+                      )
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setExtraDialogOpen(false)}
+                    className="min-h-[48px] flex-1 rounded-full"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={!extraName.trim()}
+                    onClick={handleSaveExtra}
+                    className="min-h-[48px] flex-1 rounded-full bg-[#7A1F48] text-white"
+                  >
+                    Save item
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       )}
 
@@ -1082,6 +1417,35 @@ export function OrderFormClient({
                 </div>
               ))}
             </div>
+
+            {extras.length > 0 && (
+              <div className="space-y-2 border-b border-border pb-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Extras ({extras.length})
+                </p>
+                {extras.map((ext) => (
+                  <div
+                    key={ext.key}
+                    className="flex items-center justify-between gap-2 text-sm"
+                  >
+                    <span>
+                      {ext.name}
+                      {Number(ext.quantity) !== 1
+                        ? ` (${ext.quantity} × ${formatINR(Number(ext.unitPrice || 0))})`
+                        : ""}
+                    </span>
+                    <span className="font-semibold shrink-0">
+                      {formatINR(
+                        computeExtraLineTotal(
+                          Number(ext.quantity || 1),
+                          Number(ext.unitPrice || 0)
+                        )
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <div className="flex justify-between">

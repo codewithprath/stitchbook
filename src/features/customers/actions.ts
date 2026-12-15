@@ -17,6 +17,7 @@ import type {
   MeasurementFieldDef,
   MeasurementSetWithValues,
 } from "@/features/measurements/types";
+import { computeOrderTotals } from "@/features/orders/utils/totals";
 
 export type CustomerActionResult = {
   ok: boolean;
@@ -33,7 +34,7 @@ export async function listCustomers(): Promise<CustomerRow[]> {
       .order("name", { ascending: true }),
     supabase
       .from("orders")
-      .select("customer_id, discount, order_items(price), payments(amount)"),
+      .select("customer_id, discount, order_items(price), order_extras(quantity, unit_price), payments(amount)"),
   ]);
 
   if (error || !data) {
@@ -44,11 +45,18 @@ export async function listCustomers(): Promise<CustomerRow[]> {
   for (const o of rawOrders ?? []) {
     const cid = o.customer_id as string;
     const items = (o.order_items as Array<{ price: number | string }> | null) ?? [];
+    const extras =
+      (o.order_extras as Array<{
+        quantity: number | string;
+        unit_price: number | string;
+      }> | null) ?? [];
     const payments = (o.payments as Array<{ amount: number | string }> | null) ?? [];
-    const subtotal = items.reduce((s, i) => s + Number(i.price || 0), 0);
-    const total = Math.max(0, subtotal - Number(o.discount || 0));
-    const paid = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
-    const bal = Math.max(0, total - paid);
+    const { balance: bal } = computeOrderTotals({
+      items,
+      extras,
+      discount: Number(o.discount || 0),
+      payments,
+    });
     if (bal > 0) {
       balanceMap.set(cid, (balanceMap.get(cid) ?? 0) + bal);
     }
@@ -84,7 +92,7 @@ export async function getCustomerDetail(
     supabase
       .from("orders")
       .select(
-        "id, order_no, order_date, delivery_date, status, is_urgent, discount, order_items(price), payments(amount)"
+        "id, order_no, order_date, delivery_date, status, is_urgent, discount, order_items(price), order_extras(quantity, unit_price), payments(amount)"
       )
       .eq("customer_id", id)
       .order("order_date", { ascending: false })
@@ -113,14 +121,21 @@ export async function getCustomerDetail(
 
   const orders: CustomerOrderSummary[] = (rawOrders ?? []).map((o) => {
     const items = (o.order_items as Array<{ price: number | string }> | null) ?? [];
+    const extras =
+      (o.order_extras as Array<{
+        quantity: number | string;
+        unit_price: number | string;
+      }> | null) ?? [];
     const payments =
       (o.payments as Array<{ amount: number | string }> | null) ?? [];
 
-    const itemsTotal = items.reduce((sum, item) => sum + Number(item.price || 0), 0);
-    const discount = Number(o.discount || 0);
-    const orderTotal = Math.max(0, itemsTotal - discount);
-    const paidAmount = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-    const balance = Math.max(0, orderTotal - paidAmount);
+    const { discount, total: orderTotal, paid: paidAmount, balance } =
+      computeOrderTotals({
+        items,
+        extras,
+        discount: Number(o.discount || 0),
+        payments,
+      });
 
     totalSpent += orderTotal;
     totalPaid += paidAmount;

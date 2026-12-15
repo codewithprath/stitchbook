@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-dvh w-full bg-background">
+    <div className="flex min-h-dvh w-full overflow-x-hidden bg-background">
       {/* Desktop Plum Left Sidebar */}
       <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:flex md:w-64 md:flex-col md:bg-[#7A1F48] md:text-[#FFF6EE] dark:md:bg-[#200D17] dark:md:border-r dark:md:border-border">
         <div className="flex h-20 items-center border-b border-white/10 px-5">
@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </header>
 
-        <main className="flex-1 px-4 py-5 pb-28 md:px-8 md:py-6 md:pb-8">
+        <main className="flex-1 overflow-x-hidden px-4 py-5 pb-[calc(7rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8">
           <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
       </div>
