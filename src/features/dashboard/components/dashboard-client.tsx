@@ -290,7 +290,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
 
         {/* Three Summary Cards */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2">
           <Card className="p-3 text-center">
             <p className="text-[11px] font-medium text-muted-foreground">
               In Progress
@@ -541,8 +541,8 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-64 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={200}>
                   <AreaChart
                     data={data.ordersOverview}
                     margin={{ top: 10, right: 12, left: -16, bottom: 0 }}

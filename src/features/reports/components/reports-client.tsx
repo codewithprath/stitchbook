@@ -668,7 +668,7 @@ export function ReportsClient({ data }: { data: ReportsData }) {
             ) : (
               <>
                 <div className="h-60 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={200}>
                     <BarChart
                       data={garmentRows}
                       layout="vertical"

@@ -324,7 +324,7 @@ export function SketchCanvasDialog({
               })}
             </div>
 
-            <div className="flex items-center gap-2 flex-1 min-w-[120px]">
+            <div className="flex items-center gap-2 flex-1 min-w-0">
               <span className="text-xs font-medium text-muted-foreground">
                 Size
               </span>

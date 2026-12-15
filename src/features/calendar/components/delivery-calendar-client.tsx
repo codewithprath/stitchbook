@@ -309,7 +309,7 @@ export function DeliveryCalendarClient({
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="min-w-[140px] text-center font-heading text-lg font-semibold">
+          <span className="min-w-0 flex-1 truncate text-center font-heading text-base sm:text-lg font-semibold">
             {MONTH_NAMES[anchorMonth]} {anchorYear}
           </span>
           <Button

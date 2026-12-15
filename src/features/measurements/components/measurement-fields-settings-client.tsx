@@ -171,7 +171,7 @@ export function MeasurementFieldsSettingsClient({
               }`}
             >
               {isEditing ? (
-                <div className="flex flex-1 items-center gap-2 min-w-[200px]">
+                <div className="flex flex-1 items-center gap-2 min-w-0">
                   <Input
                     value={editingLabel}
                     onChange={(e) => setEditingLabel(e.target.value)}

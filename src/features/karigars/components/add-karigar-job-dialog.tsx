@@ -189,7 +189,7 @@ export function AddKarigarJobDialog({
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2.5">
             <div className="space-y-1.5">
               <Label htmlFor="kj-qty">Qty *</Label>
               <Input

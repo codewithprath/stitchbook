@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { StitchBookLogo } from "@/components/brand/stitchbook-assets";
 import { logout } from "@/features/auth/actions";
 import { GlobalSearchDialog } from "@/features/search/components/global-search-dialog";
+import { DevOverflowCheck } from "@/components/dev-overflow-check";
 
 const DESKTOP_NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -53,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-dvh w-full overflow-x-hidden bg-background">
+    <div className="flex min-h-dvh w-full max-w-full min-w-0 bg-background">
       {/* Desktop Plum Left Sidebar */}
       <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:flex md:w-64 md:flex-col md:bg-[#7A1F48] md:text-[#FFF6EE] dark:md:bg-[#200D17] dark:md:border-r dark:md:border-border">
         <div className="flex h-20 items-center border-b border-white/10 px-5">
@@ -102,21 +103,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col md:pl-64">
+      <div className="flex min-w-0 w-full flex-1 flex-col md:pl-64">
         {/* Mobile Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border bg-card/95 px-4 backdrop-blur md:hidden">
-          <Link href="/" className="shrink-0">
+        <header className="sticky top-0 left-0 right-0 z-30 flex h-16 w-full min-w-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 backdrop-blur sm:px-4 md:hidden">
+          <Link href="/" className="min-w-0 shrink">
             <StitchBookLogo />
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Global search"
-              className="flex h-11 items-center gap-2 rounded-full border border-border bg-[#FFF9F4] dark:bg-[#2E1522] pl-3.5 pr-1.5 text-sm text-muted-foreground"
+              className="flex h-11 items-center gap-2 rounded-full border border-border bg-[#FFF9F4] dark:bg-[#2E1522] pl-2 pr-1.5 text-sm text-muted-foreground sm:pl-3.5"
             >
-              <span>Search</span>
+              <span className="hidden min-[380px]:inline">Search</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D4AF37] text-[#2A1620]">
                 <Search className="h-4 w-4" />
               </span>
@@ -159,15 +160,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </header>
 
-        <main className="flex-1 overflow-x-hidden px-4 py-5 pb-[calc(7rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        <main className="w-full min-w-0 flex-1 px-3 py-5 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-4 md:px-8 md:py-6 md:pb-8">
+          <div className="mx-auto w-full min-w-0 max-w-6xl">{children}</div>
         </main>
       </div>
 
       {/* Mobile Bottom Tab Bar with Raised Center Plum "+" FAB */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex items-end justify-around border-t border-border bg-card/98 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 left-0 right-0 z-30 flex w-full min-w-0 items-end justify-around border-t border-border bg-card/98 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:px-2 md:hidden"
       >
         {MOBILE_LEFT_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = isActive(href);
@@ -226,6 +227,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <GlobalSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+      {process.env.NODE_ENV === "development" && <DevOverflowCheck />}
     </div>
   );
 }

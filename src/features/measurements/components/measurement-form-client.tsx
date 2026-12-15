@@ -456,7 +456,7 @@ export function MeasurementFormClient({
 
                     {/* Input + round "+" button + rose chips */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="flex items-center gap-2 flex-1 min-w-[160px]">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
                         <Input
                           id={`field-${field.key}`}
                           type="number"

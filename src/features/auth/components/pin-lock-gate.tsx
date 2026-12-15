@@ -179,7 +179,7 @@ export function PinLockGate({ initialHasPin, children }: PinLockGateProps) {
   const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-background px-4 py-8">
+    <div className="fixed inset-0 left-0 right-0 z-50 flex w-full max-w-full min-w-0 flex-col items-center justify-between overflow-y-auto bg-background px-4 py-8 pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <div className="flex w-full max-w-xs items-center justify-between">
         <div className="flex items-center gap-2 text-rose-900 dark:text-rose-300">
           <Scissors className="h-5 w-5" />
