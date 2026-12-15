@@ -13,7 +13,7 @@ create policy "Owner can update boutique assets"
   using (bucket_id = 'boutique-assets' and auth.uid() is not null);
 
 create policy "Owner can delete boutique assets"
-  on storage.objects for delete to authenticateds
+  on storage.objects for delete to authenticated
   using (bucket_id = 'boutique-assets' and auth.uid() is not null);
 
 create policy "Public read access for boutique assets"
